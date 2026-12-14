@@ -15,9 +15,9 @@ general-knowledge-20,main,General Knowledge,Which language has the most native s
 general-knowledge-21,main,General Knowledge,How many sides does an Australian 50-cent coin have?,12,Medium
 general-knowledge-22,main,General Knowledge,What is the only letter that does not appear in any US state's name?,Q,Hard
 general-knowledge-24,main,General Knowledge,Which gemstone is the traditional gift for a 60th wedding anniversary?,Diamond,Hard
-general-knowledge-25,main,General Knowledge,"Counting overseas territories, which country has the most time zones?",France,Hard
-general-knowledge-26,main,General Knowledge,In what year did euro notes and coins first go into circulation?,2002,Hard
 general-knowledge-27,main,General Knowledge,How many dots are there in total on a standard six-sided die?,21,Hard
+general-knowledge-28,main,General Knowledge,Which famous painter cut off part of his own ear?,Vincent van Gogh,Hard
+general-knowledge-29,main,General Knowledge,How many zeros are in one billion?,9,Hard
 geography-01,main,Geography,What is the capital of Canada?,Ottawa,Easy
 geography-02,main,Geography,What is the longest river in Africa?,The Nile,Easy
 geography-03,main,Geography,What is the largest country in the world by area?,Russia,Easy
@@ -40,11 +40,11 @@ geography-20,main,Geography,What is the capital of Argentina?,Buenos Aires,Mediu
 geography-21,main,Geography,Which is the largest US state by area?,Alaska,Medium
 geography-22,main,Geography,Which narrow strait separates Spain from Morocco?,Strait of Gibraltar,Medium
 geography-23,main,Geography,Which mountain range runs down the west side of South America?,The Andes,Medium
-geography-24,main,Geography,Which country has the longest coastline in the world?,Canada,Hard
-geography-25,main,Geography,What is the deepest lake in the world?,Lake Baikal,Hard
-geography-26,main,Geography,What is the capital of Kazakhstan?,Astana,Hard
 geography-27,main,Geography,Which country is completely surrounded by South Africa?,Lesotho,Hard
 geography-28,main,Geography,Which two countries share the world's longest land border?,Canada and the USA,Hard
+geography-29,main,Geography,Which country has more ancient pyramids than Egypt?,Sudan,Hard
+geography-30,main,Geography,Which major city sits on two continents?,Istanbul,Hard
+geography-31,main,Geography,What is the capital of Switzerland?,Bern,Hard
 history-02,main,History,Who was the first President of the United States?,George Washington,Easy
 history-03,main,History,In what year did World War II end?,1945,Easy
 history-04,main,History,Who was the British Prime Minister for most of World War II?,Winston Churchill,Easy
@@ -56,11 +56,11 @@ history-15,main,History,Who painted the ceiling of the Sistine Chapel?,Michelang
 history-16,main,History,Who was the first woman to win a Nobel Prize?,Marie Curie,Medium
 history-17,main,History,Who led the Soviet Union during most of World War II?,Joseph Stalin,Medium
 history-23,main,History,Whose assassination in Sarajevo in 1914 helped spark World War I?,Archduke Franz Ferdinand,Hard
-history-24,main,History,Which British queen reigned for more than 63 years in the 1800s?,Queen Victoria,Medium
-history-25,main,History,Who was the first emperor of Rome?,Augustus,Hard
-history-26,main,History,In what year was the Battle of Hastings?,1066,Hard
 history-27,main,History,"Which giant bronze statue, an ancient wonder, stood at the harbour of Rhodes?",The Colossus of Rhodes,Hard
 history-28,main,History,Who was the last Tsar of Russia?,Nicholas II,Hard
+history-29,main,History,Which ship carried the Pilgrims to America in 1620?,The Mayflower,Medium
+history-30,main,History,Which French emperor was exiled to the island of Elba?,Napoleon Bonaparte,Hard
+history-31,main,History,What was the name of the ship Charles Darwin sailed around the world on?,HMS Beagle,Hard
 science-nature-01,main,Science & Nature,What gas do plants absorb from the air?,Carbon dioxide,Easy
 science-nature-02,main,Science & Nature,Which planet is known as the Red Planet?,Mars,Easy
 science-nature-04,main,Science & Nature,What is the closest star to Earth?,The Sun,Easy
@@ -79,7 +79,6 @@ science-nature-20,main,Science & Nature,Which element has the atomic number 1?,H
 science-nature-21,main,Science & Nature,Which vitamin does your body make from sunlight?,Vitamin D,Medium
 science-nature-22,main,Science & Nature,What is the most common gas in Earth's atmosphere?,Nitrogen,Hard
 science-nature-24,main,Science & Nature,What is the study of earthquakes called?,Seismology,Hard
-science-nature-25,main,Science & Nature,What is the most common element in the universe?,Hydrogen,Hard
 science-nature-26,main,Science & Nature,Which planet spins on its side?,Uranus,Hard
 science-nature-27,main,Science & Nature,Which metal is liquid at room temperature?,Mercury,Hard
 sport-01,main,Sport,How many players does a soccer team have on the field?,11,Easy
@@ -96,10 +95,10 @@ sport-20,main,Sport,How many players does a volleyball team have on the court?,6
 sport-21,main,Sport,Which swimmer has won the most Olympic gold medals?,Michael Phelps,Medium
 sport-22,main,Sport,"In AFL, how many points is a goal worth?",6,Medium
 sport-23,main,Sport,"In ten-pin bowling, what are three strikes in a row called?",A turkey,Hard
-sport-24,main,Sport,Which country has won the most men's Rugby World Cups?,South Africa,Hard
-sport-25,main,Sport,"In which city were the first modern Olympic Games held, in 1896?",Athens,Hard
-sport-26,main,Sport,How many Grand Slam singles titles did Roger Federer win?,20,Hard
 sport-27,main,Sport,"In golf, what is a score of three under par on one hole called?",An albatross (double eagle),Hard
+sport-28,main,Sport,Which country won the first FIFA World Cup in 1930?,Uruguay,Hard
+sport-29,main,Sport,"Including the goalie, how many players does each ice hockey team have on the ice?",6,Hard
+sport-30,main,Sport,What is it called when a tennis player wins all four majors in the same year?,A (calendar) Grand Slam,Hard
 movies-tv-02,main,Movies & TV,What is the name of the wizarding school in Harry Potter?,Hogwarts,Easy
 movies-tv-03,main,Movies & TV,Which sitcom's friends hang out at a coffee shop called Central Perk?,Friends,Easy
 movies-tv-04,main,Movies & TV,What is the name of the snowman in Frozen?,Olaf,Easy
@@ -116,7 +115,6 @@ movies-tv-20,main,Movies & TV,Which cartoon family lives at 742 Evergreen Terrac
 movies-tv-23,main,Movies & TV,Which actor played James Bond in Casino Royale (2006)?,Daniel Craig,Medium
 movies-tv-24,main,Movies & TV,"In Game of Thrones, which character is known as the Mother of Dragons?",Daenerys Targaryen,Medium
 movies-tv-26,main,Movies & TV,Who is known as the Bastard of Winterfell?,Jon Snow,Medium
-movies-tv-27,main,Movies & TV,Which film won the very first Academy Award for Best Picture?,Wings,Hard
 movies-tv-28,main,Movies & TV,What is the name of Dwight's beet farm in The Office?,Schrute Farms,Medium
 movies-tv-29,main,Movies & TV,"Which film features the line ""Here's looking at you, kid""?",Casablanca,Medium
 movies-tv-30,main,Movies & TV,What is the name of the hotel in The Shining?,The Overlook Hotel,Medium
@@ -128,10 +126,11 @@ movies-tv-35,main,Movies & TV,Which actor won an Oscar for playing the Joker in 
 movies-tv-36,main,Movies & TV,"In The Godfather, what is left in the film producer's bed?",A horse's head,Medium
 movies-tv-37,main,Movies & TV,"Which TV comedy is set in Pawnee, Indiana?",Parks and Recreation,Medium
 movies-tv-38,main,Movies & TV,On which fictional island is Jurassic Park built?,Isla Nublar,Hard
-movies-tv-39,main,Movies & TV,What is the Roy family's company called in Succession?,Waystar Royco,Hard
 movies-tv-40,main,Movies & TV,Which film won Best Picture at the 2024 Oscars?,Oppenheimer,Medium
 movies-tv-41,main,Movies & TV,Which actor has won the most Best Actor Oscars?,Daniel Day-Lewis,Hard
-movies-tv-42,main,Movies & TV,What is the name of the spaceship in the 1979 film Alien?,The Nostromo,Hard
+movies-tv-42,main,Movies & TV,Who voices Buzz Lightyear in the original Toy Story?,Tim Allen,Hard
+movies-tv-43,main,Movies & TV,What is the name of the town in Back to the Future?,Hill Valley,Hard
+movies-tv-44,main,Movies & TV,What is the name of Jack Sparrow's ship?,The Black Pearl,Hard
 music-01,main,Music,Which instrument has 88 keys?,Piano,Easy
 music-02,main,Music,How many strings does a standard guitar have?,6,Easy
 music-03,main,Music,Which band released the album Abbey Road?,The Beatles,Easy
@@ -149,10 +148,10 @@ music-19,main,Music,"Which Swedish DJ released ""Wake Me Up"" in 2013?",Avicii,M
 music-21,main,Music,Which Beatle was shot in New York in 1980?,John Lennon,Medium
 music-22,main,Music,Which singer is nicknamed Queen Bey?,Beyoncé,Medium
 music-23,main,Music,"In music, what does the Italian word ""forte"" mean?",Loud,Hard
-music-24,main,Music,Which Italian composer wrote The Four Seasons?,Antonio Vivaldi,Hard
-music-25,main,Music,Which band released The Dark Side of the Moon?,Pink Floyd,Hard
 music-26,main,Music,What was the name of David Bowie's red-haired alter ego?,Ziggy Stardust,Hard
-music-27,main,Music,"Which composer wrote the opera aria ""Nessun dorma""?",Giacomo Puccini,Hard
+music-27,main,Music,Which singer's real name is Stefani Germanotta?,Lady Gaga,Hard
+music-28,main,Music,"Which band sang ""Mr. Brightside""?",The Killers,Hard
+music-29,main,Music,"Which Australian singer had a hit with ""Chandelier""?",Sia,Hard
 food-drink-01,main,Food & Drink,What is the main ingredient in guacamole?,Avocado,Easy
 food-drink-02,main,Food & Drink,Which country does paella come from?,Spain,Easy
 food-drink-05,main,Food & Drink,Which country is famous for haggis?,Scotland,Easy
@@ -173,12 +172,10 @@ food-drink-26,main,Food & Drink,"Which pasta's name means ""little tongues"" in 
 food-drink-27,main,Food & Drink,"Which pasta's name means ""little worms"" in Italian?",Vermicelli,Medium
 food-drink-28,main,Food & Drink,"Which pasta's name means ""pens"" or ""quills"" in Italian?",Penne,Medium
 food-drink-29,main,Food & Drink,"Which pasta's name means ""little ribbons"" in Italian?",Fettuccine,Medium
-food-drink-30,main,Food & Drink,"Which pasta's name means ""twins"" in Italian?",Gemelli,Hard
-food-drink-31,main,Food & Drink,"Which pasta's name means ""barley"" in Italian, because of its grain-like shape?",Orzo,Hard
-food-drink-32,main,Food & Drink,"Which twisted pasta's name means ""priest stranglers""?",Strozzapreti,Hard
 food-drink-33,main,Food & Drink,"Which pasta's name means ""radiators"" in Italian?",Radiatori,Hard
-food-drink-34,main,Food & Drink,"Which stuffed pasta's name means ""little hats"" in Italian?",Cappelletti,Hard
 food-drink-35,main,Food & Drink,"Which ridged tube pasta's name comes from the Italian for ""lined"" or ""ridged""?",Rigatoni,Hard
+food-drink-36,main,Food & Drink,Which Italian cheese is used in tiramisu?,Mascarpone,Hard
+food-drink-37,main,Food & Drink,Which thin pastry is used to make baklava?,Filo (phyllo),Hard
 australia-01,main,Australia,What is Australia's largest city by population?,Sydney,Easy
 australia-02,main,Australia,What is the capital city of Australia?,Canberra,Easy
 australia-04,main,Australia,How many states does Australia have?,6,Easy
@@ -194,11 +191,11 @@ australia-20,main,Australia,In what year did Captain Cook land at Botany Bay?,17
 australia-22,main,Australia,What is the highest mountain on mainland Australia?,Mount Kosciuszko,Medium
 australia-23,main,Australia,What colour is the Australian $50 note?,Yellow,Medium
 australia-24,main,Australia,What is Australia's longest river?,The Murray,Medium
-australia-25,main,Australia,Which Australian Prime Minister disappeared while swimming in 1967?,Harold Holt,Hard
-australia-26,main,Australia,What is the floral emblem of New South Wales?,The waratah,Hard
 australia-27,main,Australia,In what year did the Sydney Harbour Bridge open?,1932,Hard
 australia-28,main,Australia,Which animal is on the Australian 20-cent coin?,Platypus,Hard
-australia-29,main,Australia,What is the name of the famous curved bay on Tasmania's Freycinet Peninsula?,Wineglass Bay,Hard
+australia-29,main,Australia,In which national park is Uluru?,Uluru-Kata Tjuta National Park,Hard
+australia-30,main,Australia,Which Australian capital city is closest to Bali?,Darwin,Hard
+australia-31,main,Australia,"Which Australian band sang ""Down Under""?",Men at Work,Hard
 animals-01,main,Animals,What is the fastest land animal?,Cheetah,Easy
 animals-03,main,Animals,What is a baby kangaroo called?,A joey,Easy
 animals-04,main,Animals,What is the largest mammal in the world?,Blue whale,Easy
@@ -219,8 +216,8 @@ animals-20,main,Animals,Which big cat has a spotted coat with rosettes and lives
 animals-21,main,Animals,Which continent has no native ants?,Antarctica,Hard
 animals-22,main,Animals,What is the largest species of bear?,Polar bear,Hard
 animals-24,main,Animals,What colour is a polar bear's skin?,Black,Hard
-animals-25,main,Animals,How many compartments does a cow's stomach have?,4,Hard
-animals-26,main,Animals,Which snake has the most toxic venom of any land snake?,The inland taipan,Hard
+animals-25,main,Animals,"Which animal has the longest pregnancy, at almost two years?",The elephant,Hard
+animals-26,main,Animals,What is a group of flamingos called?,A flamboyance,Hard
 words-language-02,main,Words & Language,"What do you call a word that reads the same backwards, like ""level""?",A palindrome,Easy
 words-language-04,main,Words & Language,What is a word with the opposite meaning of another word called?,An antonym,Easy
 words-language-05,main,Words & Language,What is a word with the same meaning as another word called?,A synonym,Easy
@@ -231,11 +228,11 @@ words-language-19,main,Words & Language,"What is a word that sounds like the noi
 words-language-20,main,Words & Language,"What does a ""bibliophile"" love?",Books,Medium
 words-language-22,main,Words & Language,What is the only number whose letters are in alphabetical order in English?,Forty,Hard
 words-language-23,main,Words & Language,"Which word means ""happening every two years""?",Biennial,Hard
-words-language-24,main,Words & Language,"What does the abbreviation ""e.g."" mean?",For example,Easy
-words-language-25,main,Words & Language,"What do you call words that are spelled the same but mean different things, like ""bat""?",Homonyms,Medium
 words-language-26,main,Words & Language,"What is a word that blends two others, like ""brunch"", called?",A portmanteau,Hard
 words-language-27,main,Words & Language,"What Latin words does ""i.e."" stand for?",Id est,Hard
 words-language-28,main,Words & Language,The interrobang combines which two punctuation marks?,Question mark and exclamation mark,Hard
+words-language-29,main,Words & Language,"What does ""FYI"" stand for?",For your information,Easy
+words-language-30,main,Words & Language,"What is the fear of small, enclosed spaces called?",Claustrophobia,Medium
 pop-culture-tech-01,main,Pop Culture & Tech,"What does the ""www"" in a web address stand for?",World Wide Web,Easy
 pop-culture-tech-04,main,Pop Culture & Tech,Who co-founded Microsoft with Paul Allen?,Bill Gates,Easy
 pop-culture-tech-06,main,Pop Culture & Tech,Which short-video app is owned by ByteDance?,TikTok,Easy
@@ -247,7 +244,6 @@ pop-culture-tech-20,main,Pop Culture & Tech,"What does ""PDF"" stand for?",Porta
 pop-culture-tech-21,main,Pop Culture & Tech,Which company created the PlayStation?,Sony,Medium
 pop-culture-tech-25,main,Pop Culture & Tech,In which country was the game Tetris created?,The Soviet Union (Russia),Hard
 pop-culture-tech-26,main,Pop Culture & Tech,What is the online name of YouTuber Jimmy Donaldson?,MrBeast,Easy
-pop-culture-tech-27,main,Pop Culture & Tech,In what year was Google founded?,1998,Hard
 pop-culture-tech-28,main,Pop Culture & Tech,What was the title of the first video uploaded to YouTube?,Me at the zoo,Hard
 pop-culture-tech-29,main,Pop Culture & Tech,Which company made Minecraft before Microsoft bought it?,Mojang,Hard
 pop-culture-tech-30,main,Pop Culture & Tech,"The word ""emoji"" comes from which language?",Japanese,Hard
@@ -258,13 +254,13 @@ mcu-13,main,MCU,Which actor plays Doctor Strange?,Benedict Cumberbatch,Medium
 mcu-14,main,MCU,What is Star-Lord's real name?,Peter Quill,Medium
 mcu-15,main,MCU,Which Infinity Stone sits in Vision's forehead?,The Mind Stone,Medium
 mcu-17,main,MCU,What is Captain Marvel's real name?,Carol Danvers,Medium
-mcu-18,main,MCU,Which actor plays Ant-Man?,Paul Rudd,Medium
+mcu-18,main,MCU,Which actor plays Ant-Man?,Paul Rudd,Easy
 mcu-19,main,MCU,Who is Thor's father?,Odin,Medium
-mcu-20,main,MCU,Captain America's shield is mainly made of which fictional metal?,Vibranium,Medium
-mcu-21,main,MCU,What was the name of Tony Stark's AI assistant before FRIDAY?,JARVIS,Medium
+mcu-20,main,MCU,Captain America's shield is mainly made of which fictional metal?,Vibranium,Easy
+mcu-21,main,MCU,What was the name of Tony Stark's AI assistant before FRIDAY?,JARVIS,Easy
 mcu-22,main,MCU,Which Infinity Stone was hidden on the planet Vormir?,The Soul Stone,Hard
 mcu-23,main,MCU,Which secret organisation hid inside S.H.I.E.L.D.?,Hydra,Hard
-mcu-24,main,MCU,What is the name of Thanos's adopted daughter who joins the Guardians?,Gamora,Hard
+mcu-24,main,MCU,What is the name of Thanos's adopted daughter who joins the Guardians?,Gamora,Medium
 mcu-26,main,MCU,What is Quicksilver's real name?,Pietro Maximoff,Medium
 mcu-27,main,MCU,Which actor played Quicksilver in Avengers: Age of Ultron?,Aaron Taylor-Johnson,Hard
 mcu-28,main,MCU,What is the name of Peter Quill's spaceship?,The Milano,Medium
@@ -291,7 +287,7 @@ stranger-things-11,main,Stranger Things,In which decade is the show set?,The 198
 stranger-things-13,main,Stranger Things,What is Jim Hopper's job?,Chief of police,Medium
 stranger-things-14,main,Stranger Things,What is the name of the new shopping mall in season 3?,Starcourt Mall,Medium
 stranger-things-15,main,Stranger Things,At which ice cream shop do Steve and Robin work?,Scoops Ahoy,Medium
-stranger-things-19,main,Stranger Things,What is the name of the giant shadow monster in season 2?,The Mind Flayer,Medium
+stranger-things-19,main,Stranger Things,What is the name of the giant shadow monster in season 2?,The Mind Flayer,Easy
 stranger-things-21,main,Stranger Things,What is the name of the government lab in Hawkins?,Hawkins National Laboratory,Medium
 stranger-things-22,main,Stranger Things,Which Metallica song does Eddie play in the Upside Down?,Master of Puppets,Hard
 stranger-things-23,main,Stranger Things,What is Vecna's real name?,Henry Creel,Hard
@@ -308,8 +304,6 @@ stranger-things-33,main,Stranger Things,Which Russian guard does Hopper befriend
 stranger-things-34,main,Stranger Things,What is Eleven's mother's name?,Terry Ives,Hard
 stranger-things-35,main,Stranger Things,"What number does Kali, Eleven's ""sister"", have?",008,Hard
 stranger-things-36,main,Stranger Things,What is conspiracy theorist Murray's surname?,Bauman,Hard
-stranger-things-37,main,Stranger Things,What words does Will spell out on Joyce's alphabet wall first?,"""Right here""",Hard
-stranger-things-38,main,Stranger Things,At which store does Joyce work?,Melvald's General Store,Hard
 hunger-games-02,main,Hunger Games,Who wrote The Hunger Games books?,Suzanne Collins,Easy
 hunger-games-07,main,Hunger Games,What nickname does Katniss get because of her costume?,The Girl on Fire,Easy
 hunger-games-08,main,Hunger Games,What is the name of the country the story is set in?,Panem,Easy
@@ -317,10 +311,10 @@ hunger-games-13,main,Hunger Games,Which poisonous berries do Katniss and Peeta t
 hunger-games-15,main,Hunger Games,Who is Katniss's stylist?,Cinna,Medium
 hunger-games-20,main,Hunger Games,What does Peeta's family run?,A bakery,Medium
 hunger-games-21,main,Hunger Games,Who is the president of District 13?,Alma Coin,Medium
-hunger-games-22,main,Hunger Games,Katniss first competes in which edition of the Hunger Games?,The 74th,Hard
-hunger-games-23,main,Hunger Games,What is the title of the prequel about a young Snow?,The Ballad of Songbirds and Snakes,Hard
+hunger-games-22,main,Hunger Games,Katniss first competes in which edition of the Hunger Games?,The 74th,Medium
+hunger-games-23,main,Hunger Games,What is the title of the prequel about a young Snow?,The Ballad of Songbirds and Snakes,Medium
 hunger-games-24,main,Hunger Games,Which district is Finnick Odair from?,District 4,Hard
-hunger-games-25,main,Hunger Games,What is President Snow's first name?,Coriolanus,Hard
+hunger-games-25,main,Hunger Games,What is President Snow's first name?,Coriolanus,Medium
 hunger-games-26,main,Hunger Games,"Which character do fans call the ""Prim Reaper""?",Gale Hawthorne,Hard
 hunger-games-27,main,Hunger Games,What is Plutarch's surname?,Heavensbee,Hard
 hunger-games-28,main,Hunger Games,Which district is Rue from?,District 11,Medium
@@ -332,9 +326,9 @@ hunger-games-33,main,Hunger Games,Who is Finnick Odair in love with?,Annie Crest
 hunger-games-34,main,Hunger Games,Which District 7 victor undresses in the lift in Catching Fire?,Johanna Mason,Medium
 hunger-games-35,main,Hunger Games,What is the name of the blue-haired Capitol TV host?,Caesar Flickerman,Medium
 hunger-games-36,main,Hunger Games,Which flower is President Snow's signature?,A white rose,Medium
-hunger-games-37,main,Hunger Games,Who won the second Quarter Quell (the 50th Games)?,Haymitch Abernathy,Hard
+hunger-games-37,main,Hunger Games,Who won the second Quarter Quell (the 50th Games)?,Haymitch Abernathy,Medium
 hunger-games-38,main,Hunger Games,Who is Snow's tribute in The Ballad of Songbirds and Snakes?,Lucy Gray Baird,Hard
-hunger-games-39,main,Hunger Games,Which District 2 tribute is the last to die in Katniss's first Games?,Cato,Hard
+hunger-games-39,main,Hunger Games,Which District 2 tribute is the last to die in Katniss's first Games?,Cato,Medium
 hunger-games-40,main,Hunger Games,What is the name of Haymitch's girlfriend in Sunrise on the Reaping?,Lenore Dove Baird,Hard
 hunger-games-41,main,Hunger Games,What is the ceremony where tributes are chosen called?,The Reaping,Easy
 hunger-games-42,main,Hunger Games,"Who says ""May the odds be ever in your favour"" at the District 12 reaping?",Effie Trinket,Easy
@@ -390,12 +384,9 @@ italy-29,main,Italy,What is the Italian word for Sunday?,Domenica,Medium
 italy-30,main,Italy,"What number is ""venti"" in Italian?",20,Medium
 italy-31,main,Italy,What is the Italian pre-dinner drinks and snacks ritual called?,Aperitivo,Medium
 italy-32,main,Italy,Which milky coffee do Italians traditionally avoid drinking after late morning?,Cappuccino,Medium
-italy-33,main,Italy,What is the leisurely evening stroll through an Italian town called?,La passeggiata,Medium
 italy-34,main,Italy,Which writer of the Divine Comedy is called the father of the Italian language?,Dante Alighieri,Medium
-italy-35,main,Italy,Which Italian national holiday falls on 15 August?,Ferragosto,Hard
 italy-36,main,Italy,"What does the Italian phrase ""dolce far niente"" mean?",The sweetness of doing nothing,Hard
 italy-37,main,Italy,Standard Italian grew mainly out of the dialect of which region?,Tuscany (Florentine),Hard
-italy-38,main,Italy,"""Ciao"" comes from a Venetian phrase meaning what?","""I am your servant"" (s-ciao vostro)",Hard
 christmas-01,main,Christmas,"In the carol, what does my true love give me on the first day of Christmas?",A partridge in a pear tree,Easy
 christmas-02,main,Christmas,What is the name of the boy left behind in Home Alone?,Kevin McCallister,Easy
 christmas-03,main,Christmas,Under which plant are people supposed to kiss at Christmas?,Mistletoe,Easy
@@ -404,24 +395,18 @@ christmas-05,main,Christmas,Which actor plays Buddy in the film Elf?,Will Ferrel
 christmas-06,main,Christmas,Who wrote A Christmas Carol?,Charles Dickens,Easy
 christmas-07,main,Christmas,Which saint is Santa Claus based on?,Saint Nicholas,Easy
 christmas-08,main,Christmas,"Which band sang ""Last Christmas""?",Wham!,Easy
-christmas-09,main,Christmas,"Which singer had a huge hit with ""All I Want for Christmas Is You""?",Mariah Carey,Easy
 christmas-10,main,Christmas,Which country is credited with starting the Christmas tree tradition?,Germany,Medium
 christmas-11,main,Christmas,"Counting Rudolph, how many reindeer pull Santa's sleigh?",9,Medium
 christmas-12,main,Christmas,What is Scrooge's first name?,Ebenezer,Medium
-christmas-13,main,Christmas,What is the name of Scrooge's dead business partner who visits him?,Jacob Marley,Medium
 christmas-14,main,Christmas,What were the three gifts of the Wise Men?,"Gold, frankincense and myrrh",Medium
-christmas-15,main,Christmas,Which country sends London a Christmas tree for Trafalgar Square every year?,Norway,Medium
-christmas-16,main,Christmas,"In Italy, which kindly witch brings presents on 6 January?",La Befana,Medium
 christmas-17,main,Christmas,Name the three reindeer whose names start with D.,"Dasher, Dancer and Donner (Donder)",Medium
-christmas-18,main,Christmas,What is a Christmas pudding traditionally set alight with?,Brandy,Medium
-christmas-19,main,Christmas,What is the name of the skyscraper in Die Hard?,Nakatomi Plaza,Medium
 christmas-20,main,Christmas,"Which tall, domed Italian Christmas bread comes from Milan?",Panettone,Medium
 christmas-21,main,Christmas,What is the Pumpkin King's name in The Nightmare Before Christmas?,Jack Skellington,Medium
-christmas-22,main,Christmas,In what year was A Christmas Carol first published?,1843,Hard
 christmas-23,main,Christmas,"Which carol has the chorus ""Gloria in excelsis Deo"" sung over a long ""Glo-o-o-ria""?",Angels We Have Heard on High,Hard
-christmas-24,main,Christmas,Add up every gift in The Twelve Days of Christmas. How many are there?,364,Hard
-christmas-25,main,Christmas,What is Christmas Eve called in Italian?,La Vigilia (di Natale),Hard
 christmas-26,main,Christmas,"Which Christmas song was the first ever played in space, in 1965?",Jingle Bells,Hard
+christmas-27,main,Christmas,"In Home Alone 2, which city does Kevin end up in?",New York,Hard
+christmas-28,main,Christmas,Which Christmas song is the best-selling single of all time?,White Christmas (Bing Crosby),Hard
+christmas-29,main,Christmas,Who plays the Prime Minister in Love Actually?,Hugh Grant,Hard
 face-off-01,faceoff,Face-off,What is 7 times 8?,56,
 face-off-02,faceoff,Face-off,What is the largest ocean on Earth?,Pacific,
 face-off-03,faceoff,Face-off,What is the capital of France?,Paris,
