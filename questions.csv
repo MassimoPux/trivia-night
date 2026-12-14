@@ -17,7 +17,6 @@ general-knowledge-22,main,General Knowledge,What is the only letter that does no
 general-knowledge-24,main,General Knowledge,Which gemstone is the traditional gift for a 60th wedding anniversary?,Diamond,Hard
 general-knowledge-27,main,General Knowledge,How many dots are there in total on a standard six-sided die?,21,Hard
 general-knowledge-30,main,General Knowledge,Which famous painter cut off part of his own ear?,Vincent van Gogh,Hard
-general-knowledge-31,main,General Knowledge,How many zeros are in one billion?,9,Hard
 general-knowledge-32,main,General Knowledge,"Counting overseas territories, which country has the most time zones?",France,Hard
 geography-01,main,Geography,What is the capital of Canada?,Ottawa,Easy
 geography-02,main,Geography,What is the longest river in Africa?,The Nile,Easy
@@ -43,11 +42,9 @@ geography-22,main,Geography,Which narrow strait separates Spain from Morocco?,St
 geography-23,main,Geography,Which mountain range runs down the west side of South America?,The Andes,Medium
 geography-27,main,Geography,Which country is completely surrounded by South Africa?,Lesotho,Hard
 geography-28,main,Geography,Which two countries share the world's longest land border?,Canada and the USA,Hard
-geography-32,main,Geography,Which country has more ancient pyramids than Egypt?,Sudan,Hard
 geography-33,main,Geography,Which major city sits on two continents?,Istanbul,Hard
-geography-34,main,Geography,What is the capital of Switzerland?,Bern,Hard
 geography-35,main,Geography,Which country has the longest coastline in the world?,Canada,Hard
-geography-36,main,Geography,What is the deepest lake in the world?,Lake Baikal,Hard
+geography-37,main,Geography,Which river flows through more countries than any other?,The Danube,Hard
 history-02,main,History,Who was the first President of the United States?,George Washington,Easy
 history-03,main,History,In what year did World War II end?,1945,Easy
 history-04,main,History,Who was the British Prime Minister for most of World War II?,Winston Churchill,Easy
@@ -61,11 +58,11 @@ history-17,main,History,Who led the Soviet Union during most of World War II?,Jo
 history-23,main,History,Whose assassination in Sarajevo in 1914 helped spark World War I?,Archduke Franz Ferdinand,Hard
 history-27,main,History,"Which giant bronze statue, an ancient wonder, stood at the harbour of Rhodes?",The Colossus of Rhodes,Hard
 history-28,main,History,Who was the last Tsar of Russia?,Nicholas II,Hard
-history-32,main,History,Which ship carried the Pilgrims to America in 1620?,The Mayflower,Medium
 history-33,main,History,Which French emperor was exiled to the island of Elba?,Napoleon Bonaparte,Hard
-history-34,main,History,What was the name of the ship Charles Darwin sailed around the world on?,HMS Beagle,Hard
 history-35,main,History,Which British queen reigned for more than 63 years in the 1800s?,Queen Victoria,Medium
 history-36,main,History,Who was the first emperor of Rome?,Augustus,Hard
+history-37,main,History,Which country invented the number system we use today?,India,Medium
+history-38,main,History,Tenochtitlan was the capital of which empire?,The Aztec Empire,Medium
 science-nature-01,main,Science & Nature,What gas do plants absorb from the air?,Carbon dioxide,Easy
 science-nature-02,main,Science & Nature,Which planet is known as the Red Planet?,Mars,Easy
 science-nature-04,main,Science & Nature,What is the closest star to Earth?,The Sun,Easy
@@ -88,6 +85,14 @@ science-nature-26,main,Science & Nature,Which planet spins on its side?,Uranus,H
 science-nature-27,main,Science & Nature,Which metal is liquid at room temperature?,Mercury,Hard
 science-nature-29,main,Science & Nature,"Which organ in the human body uses the most energy, about 20% of it?",The brain,Hard
 science-nature-30,main,Science & Nature,What is the most common element in the universe?,Hydrogen,Hard
+science-nature-31,main,Science & Nature,What is the name of the galaxy we live in?,The Milky Way,Easy
+science-nature-32,main,Science & Nature,What do bees collect from flowers to make honey?,Nectar,Easy
+science-nature-33,main,Science & Nature,What force slows things down when two surfaces rub together?,Friction,Easy
+science-nature-34,main,Science & Nature,Which is the hottest planet in our solar system?,Venus,Medium
+science-nature-35,main,Science & Nature,Which coloured part of the eye controls how much light gets in?,The iris,Medium
+science-nature-36,main,Science & Nature,Which planet has a giant storm called the Great Red Spot?,Jupiter,Medium
+science-nature-37,main,Science & Nature,Which is the only planet in our solar system not named after a god?,Earth,Hard
+science-nature-38,main,Science & Nature,Which blood type is the universal donor?,O negative,Hard
 sport-01,main,Sport,How many players does a soccer team have on the field?,11,Easy
 sport-03,main,Sport,How many rings are on the Olympic flag?,5,Easy
 sport-04,main,Sport,"In tennis, what is a score of zero called?",Love,Easy
@@ -108,6 +113,14 @@ sport-32,main,Sport,"Including the goalie, how many players does each ice hockey
 sport-33,main,Sport,What is it called when a tennis player wins all four majors in the same year?,A (calendar) Grand Slam,Hard
 sport-34,main,Sport,Which country has won the most men's Rugby World Cups?,South Africa,Hard
 sport-35,main,Sport,"In which city were the first modern Olympic Games held, in 1896?",Athens,Hard
+sport-36,main,Sport,How many players does a basketball team have on the court?,5,Easy
+sport-37,main,Sport,In which sport would you see a scrum?,Rugby,Easy
+sport-38,main,Sport,Which footballer is nicknamed CR7?,Cristiano Ronaldo,Easy
+sport-39,main,Sport,Which city hosted the 2024 Summer Olympics?,Paris,Medium
+sport-40,main,Sport,What is Japan's national sport?,Sumo wrestling,Medium
+sport-41,main,Sport,Australia and New Zealand play rugby for which cup?,The Bledisloe Cup,Medium
+sport-42,main,Sport,Which country has won the most Olympic medals of all time?,The United States,Hard
+sport-43,main,Sport,What does the winner of the Masters golf tournament get to wear?,A green jacket,Hard
 movies-tv-02,main,Movies & TV,What is the name of the wizarding school in Harry Potter?,Hogwarts,Easy
 movies-tv-03,main,Movies & TV,Which sitcom's friends hang out at a coffee shop called Central Perk?,Friends,Easy
 movies-tv-04,main,Movies & TV,What is the name of the snowman in Frozen?,Olaf,Easy
@@ -187,6 +200,14 @@ food-drink-33,main,Food & Drink,"Which pasta's name means ""radiators"" in Itali
 food-drink-35,main,Food & Drink,"Which ridged tube pasta's name comes from the Italian for ""lined"" or ""ridged""?",Rigatoni,Hard
 food-drink-38,main,Food & Drink,Which Italian cheese is used in tiramisu?,Mascarpone,Hard
 food-drink-39,main,Food & Drink,Which thin pastry is used to make baklava?,Filo (phyllo),Hard
+food-drink-40,main,Food & Drink,Which nut is used to make Nutella?,Hazelnut,Easy
+food-drink-41,main,Food & Drink,What is the spicy green paste served with sushi?,Wasabi,Easy
+food-drink-42,main,Food & Drink,What is a pizza folded in half before baking called?,A calzone,Easy
+food-drink-43,main,Food & Drink,"Which Roman pasta dish is made with egg, pecorino cheese and guanciale?",Carbonara,Medium
+food-drink-44,main,Food & Drink,"Which pasta's name means ""little strings"" in Italian?",Spaghetti,Medium
+food-drink-45,main,Food & Drink,"Besides cucumber, what is the main ingredient of tzatziki?",Yoghurt,Medium
+food-drink-46,main,Food & Drink,Which spice is the most expensive in the world by weight?,Saffron,Hard
+food-drink-47,main,Food & Drink,Which country produces the most coffee?,Brazil,Hard
 australia-01,main,Australia,What is Australia's largest city by population?,Sydney,Easy
 australia-02,main,Australia,What is the capital city of Australia?,Canberra,Easy
 australia-04,main,Australia,How many states does Australia have?,6,Easy
@@ -204,10 +225,17 @@ australia-23,main,Australia,What colour is the Australian $50 note?,Yellow,Mediu
 australia-24,main,Australia,What is Australia's longest river?,The Murray,Medium
 australia-27,main,Australia,In what year did the Sydney Harbour Bridge open?,1932,Hard
 australia-28,main,Australia,Which animal is on the Australian 20-cent coin?,Platypus,Hard
-australia-32,main,Australia,In which national park is Uluru?,Uluru-Kata Tjuta National Park,Hard
 australia-33,main,Australia,Which Australian capital city is closest to Bali?,Darwin,Hard
-australia-34,main,Australia,"Which Australian band sang ""Down Under""?",Men at Work,Hard
+australia-34,main,Australia,"Which Australian band sang ""Down Under""?",Men at Work,Medium
 australia-35,main,Australia,Which Australian Prime Minister disappeared while swimming in 1967?,Harold Holt,Hard
+australia-36,main,Australia,Which reality TV show follows the lifeguards of a famous Sydney beach?,Bondi Rescue,Easy
+australia-37,main,Australia,In which state is the Gold Coast?,Queensland,Easy
+australia-38,main,Australia,"What is a ""servo"" in Aussie slang?",A petrol station,Easy
+australia-39,main,Australia,Which New South Wales town is home to the Big Banana?,Coffs Harbour,Medium
+australia-40,main,Australia,Which Australian city will host the 2032 Olympic Games?,Brisbane,Medium
+australia-41,main,Australia,What colour is the top half of the Aboriginal flag?,Black,Medium
+australia-42,main,Australia,Which is the largest Australian state by area?,Western Australia,Hard
+australia-43,main,Australia,Which Australian capital is often called the most isolated big city in the world?,Perth,Hard
 animals-01,main,Animals,What is the fastest land animal?,Cheetah,Easy
 animals-03,main,Animals,What is a baby kangaroo called?,A joey,Easy
 animals-04,main,Animals,What is the largest mammal in the world?,Blue whale,Easy
@@ -231,6 +259,14 @@ animals-24,main,Animals,What colour is a polar bear's skin?,Black,Hard
 animals-27,main,Animals,"Which animal has the longest pregnancy, at almost two years?",The elephant,Hard
 animals-28,main,Animals,What is a group of flamingos called?,A flamboyance,Hard
 animals-29,main,Animals,How many compartments does a cow's stomach have?,4,Hard
+animals-30,main,Animals,Which lizard is famous for changing colour?,The chameleon,Easy
+animals-31,main,Animals,Which animal is a cross between a horse and a donkey?,A mule,Easy
+animals-32,main,Animals,What is the largest species of penguin?,The emperor penguin,Easy
+animals-33,main,Animals,Which bird is the fastest animal in the world when diving?,The peregrine falcon,Medium
+animals-34,main,Animals,Which is the only mammal covered in scales?,The pangolin,Medium
+animals-35,main,Animals,What is a male duck called?,A drake,Medium
+animals-36,main,Animals,How many eyes does a honey bee have?,5,Hard
+animals-37,main,Animals,What colour is a hippo's sweat?,Red (or pinkish-red),Hard
 words-language-02,main,Words & Language,"What do you call a word that reads the same backwards, like ""level""?",A palindrome,Easy
 words-language-04,main,Words & Language,What is a word with the opposite meaning of another word called?,An antonym,Easy
 words-language-05,main,Words & Language,What is a word with the same meaning as another word called?,A synonym,Easy
@@ -248,6 +284,14 @@ words-language-31,main,Words & Language,"What does ""FYI"" stand for?",For your 
 words-language-32,main,Words & Language,"What is the fear of small, enclosed spaces called?",Claustrophobia,Medium
 words-language-33,main,Words & Language,"What does the abbreviation ""e.g."" mean?",For example,Easy
 words-language-34,main,Words & Language,"What do you call words that are spelled the same but mean different things, like ""bat""?",Homonyms,Medium
+words-language-35,main,Words & Language,"What does ""LOL"" stand for?",Laugh out loud,Easy
+words-language-36,main,Words & Language,What do Aussies call a barbecue?,A barbie,Easy
+words-language-37,main,Words & Language,Which word is spelled wrong in every dictionary?,"""Wrong""",Easy
+words-language-38,main,Words & Language,"What does ""déjà vu"" literally mean in French?",Already seen,Medium
+words-language-39,main,Words & Language,"Which common six-letter English word has no A, E, I, O or U?",Rhythm,Medium
+words-language-40,main,Words & Language,"What does the Latin ""et cetera"" mean?",And the rest,Medium
+words-language-41,main,Words & Language,"What is the only common English word that ends in ""mt""?",Dreamt,Hard
+words-language-42,main,Words & Language,Which word gets shorter when you add two letters to it?,"""Short""",Hard
 pop-culture-tech-01,main,Pop Culture & Tech,"What does the ""www"" in a web address stand for?",World Wide Web,Easy
 pop-culture-tech-04,main,Pop Culture & Tech,Who co-founded Microsoft with Paul Allen?,Bill Gates,Easy
 pop-culture-tech-06,main,Pop Culture & Tech,Which short-video app is owned by ByteDance?,TikTok,Easy
@@ -263,6 +307,14 @@ pop-culture-tech-28,main,Pop Culture & Tech,What was the title of the first vide
 pop-culture-tech-29,main,Pop Culture & Tech,Which company made Minecraft before Microsoft bought it?,Mojang,Hard
 pop-culture-tech-30,main,Pop Culture & Tech,"The word ""emoji"" comes from which language?",Japanese,Hard
 pop-culture-tech-32,main,Pop Culture & Tech,Which video game series features Master Chief?,Halo,Hard
+pop-culture-tech-33,main,Pop Culture & Tech,Which app has a ghost as its logo?,Snapchat,Easy
+pop-culture-tech-34,main,Pop Culture & Tech,"On social media, what does ""DM"" stand for?",Direct message,Easy
+pop-culture-tech-35,main,Pop Culture & Tech,Which company makes the Xbox?,Microsoft,Easy
+pop-culture-tech-36,main,Pop Culture & Tech,Which Taylor Swift tour became the highest-grossing tour of all time?,The Eras Tour,Medium
+pop-culture-tech-37,main,Pop Culture & Tech,"In Wordle, how many guesses do you get?",6,Medium
+pop-culture-tech-38,main,Pop Culture & Tech,What did Facebook rename its parent company to in 2021?,Meta,Medium
+pop-culture-tech-39,main,Pop Culture & Tech,"What does the ""G"" in 5G stand for?",Generation,Hard
+pop-culture-tech-40,main,Pop Culture & Tech,What was Pac-Man's original name in Japan?,Puck-Man,Hard
 mcu-02,main,MCU,Which actor played Tony Stark / Iron Man?,Robert Downey Jr.,Easy
 mcu-03,main,MCU,What is the name of Thor's hammer?,Mjolnir,Easy
 mcu-10,main,MCU,What is Black Widow's real name?,Natasha Romanoff,Easy
@@ -348,6 +400,8 @@ hunger-games-39,main,Hunger Games,Which District 2 tribute is the last to die in
 hunger-games-40,main,Hunger Games,What is the name of Haymitch's girlfriend in Sunrise on the Reaping?,Lenore Dove Baird,Hard
 hunger-games-41,main,Hunger Games,What is the ceremony where tributes are chosen called?,The Reaping,Easy
 hunger-games-42,main,Hunger Games,"Who says ""May the odds be ever in your favour"" at the District 12 reaping?",Effie Trinket,Easy
+hunger-games-43,main,Hunger Games,What is District 12's industry?,Coal mining,Easy
+hunger-games-44,main,Hunger Games,What is District 4's industry?,Fishing and seafood,Medium
 f1-01,main,F1,How many points does a Formula 1 race win earn?,25,Easy
 f1-02,main,F1,"Which F1 team is based in Maranello, Italy?",Ferrari,Easy
 f1-03,main,F1,Which British driver has won seven world titles?,Lewis Hamilton,Easy
@@ -403,6 +457,7 @@ italy-32,main,Italy,Which milky coffee do Italians traditionally avoid drinking 
 italy-34,main,Italy,Which writer of the Divine Comedy is called the father of the Italian language?,Dante Alighieri,Medium
 italy-36,main,Italy,"What does the Italian phrase ""dolce far niente"" mean?",The sweetness of doing nothing,Hard
 italy-37,main,Italy,Standard Italian grew mainly out of the dialect of which region?,Tuscany (Florentine),Hard
+italy-39,main,Italy,Cagliari is the capital of which Italian region?,Sardinia (Sardegna),Medium
 christmas-01,main,Christmas,"In the carol, what does my true love give me on the first day of Christmas?",A partridge in a pear tree,Easy
 christmas-02,main,Christmas,What is the name of the boy left behind in Home Alone?,Kevin McCallister,Easy
 christmas-03,main,Christmas,Under which plant are people supposed to kiss at Christmas?,Mistletoe,Easy
@@ -422,7 +477,7 @@ christmas-23,main,Christmas,"Which carol has the chorus ""Gloria in excelsis Deo
 christmas-26,main,Christmas,"Which Christmas song was the first ever played in space, in 1965?",Jingle Bells,Hard
 christmas-30,main,Christmas,"In Home Alone 2, which city does Kevin end up in?",New York,Hard
 christmas-31,main,Christmas,Which Christmas song is the best-selling single of all time?,White Christmas (Bing Crosby),Hard
-christmas-32,main,Christmas,Who plays the Prime Minister in Love Actually?,Hugh Grant,Hard
+christmas-33,main,Christmas,"In The Twelve Days of Christmas, what is given on the fifth day?",Five gold rings,Hard
 face-off-01,faceoff,Face-off,What is 7 times 8?,56,
 face-off-02,faceoff,Face-off,What is the largest ocean on Earth?,Pacific,
 face-off-03,faceoff,Face-off,What is the capital of France?,Paris,
