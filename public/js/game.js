@@ -6,13 +6,13 @@
   else root.Game = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   const WEDGES = {
-    normal:    { label: 'Normal',             short: 'NORMAL',     color: '#6c63ff', desc: 'Correct answers score the usual points.' },
-    double:    { label: 'Double',             short: 'DOUBLE',     color: '#00b4d8', desc: 'Correct answers score 2x!' },
-    triple:    { label: 'Triple',             short: 'TRIPLE',     color: '#9b5de5', desc: 'Correct answers score 3x!' },
-    wronglose: { label: 'Wrong Answers Lose', short: 'WRONG = -',  color: '#ef233c', desc: 'Right answers score. Wrong or blank answers LOSE points!' },
-    fastest:   { label: 'Fastest Finger',     short: 'FASTEST',    color: '#ff9f1c', desc: 'Only the first correct board scores, and it scores 2x!' },
-    underdog:  { label: 'Underdog',           short: 'UNDERDOG',   color: '#2ec4b6', desc: 'Last place scores 3x if correct!' },
-    jackpot:   { label: 'Jackpot',            short: 'JACKPOT',    color: '#ffd60a', desc: 'Correct teams split the Jackpot!' },
+    normal:    { label: 'Normal',             short: 'NORMAL',     color: '#c98b4a', desc: 'Correct answers score the usual points.' },
+    double:    { label: 'Double',             short: 'DOUBLE',     color: '#ff7a1a', desc: 'Correct answers score 2x!' },
+    triple:    { label: 'Triple',             short: 'TRIPLE',     color: '#3cc4b8', desc: 'Correct answers score 3x!' },
+    wronglose: { label: 'Wrong Answers Lose', short: 'WRONG = -',  color: '#e8432e', desc: 'Right answers score. Wrong or blank answers LOSE points!' },
+    fastest:   { label: 'Fastest Finger',     short: 'FASTEST',    color: '#fff1d6', desc: 'Only the first correct board scores, and it scores 2x!' },
+    underdog:  { label: 'Underdog',           short: 'UNDERDOG',   color: '#8fd14f', desc: 'Last place scores 3x if correct!' },
+    jackpot:   { label: 'Jackpot',            short: 'JACKPOT',    color: '#ffc93c', desc: 'Correct teams split the Jackpot!' },
   };
 
   // Wedge counts per round (8 wedges each). Rounds past the table reuse the last column.
@@ -36,7 +36,7 @@
     jackpotGrowth: 5,
   };
 
-  const TEAM_COLORS = ['#ff006e', '#00f5d4', '#fee440', '#9b5de5', '#fb5607', '#3a86ff', '#8ac926', '#ff99c8'];
+  const TEAM_COLORS = ['#ff7a1a', '#3cc4b8', '#ffc93c', '#f48fb1', '#8fd14f', '#e8432e', '#fff1d6', '#c39bdc'];
   const TEAM_NAMES = [
     'The Quizzly Bears', 'Quiz Khalifa', 'The Brainiacs', 'Les Quizerables', 'The Know-It-Owls',
     'Trivia Newton John', 'The Smarty Pints', 'Spin Doctors', 'The Wheel Deal', 'Agatha Quiztie',

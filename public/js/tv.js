@@ -118,7 +118,7 @@
             return `<div class="cat-tile heat${lvl} pop" style="animation-delay:${i * 0.15}s">
               ${flames(lvl)}
               <div class="cat-name">${esc(cat)}</div>
-              <div class="cat-val">${lvl ? `+${G.heatBonus(lvl, s.settings)} HEAT` : '&nbsp;'}</div>
+              <div class="cat-val">${lvl ? `+${G.heatBonus(lvl, s.settings)} HEAT` : 'FRESH'}</div>
             </div>`;
           }).join('')}</div></div>${scoreStrip(c.id)}`;
       }
@@ -253,8 +253,8 @@
     ctx.save();
     ctx.translate(cx, cy);
     // outer ring
-    ctx.beginPath(); ctx.arc(0, 0, R + 14, 0, Math.PI * 2); ctx.fillStyle = '#1b0b3f'; ctx.fill();
-    ctx.lineWidth = 6; ctx.strokeStyle = '#ffd60a'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, R + 14, 0, Math.PI * 2); ctx.fillStyle = '#5a2a10'; ctx.fill();
+    ctx.lineWidth = 8; ctx.strokeStyle = '#8a3b12'; ctx.stroke();
     ctx.rotate((angle * Math.PI) / 180);
     const w = (Math.PI * 2) / n;
     for (let i = 0; i < n; i++) {
@@ -262,29 +262,29 @@
       const a0 = -Math.PI / 2 + i * w, a1 = a0 + w;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a1); ctx.closePath();
       ctx.fillStyle = W(wedges[i]).color; ctx.fill();
-      ctx.lineWidth = 4; ctx.strokeStyle = '#0b0420'; ctx.stroke();
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff1d6'; ctx.stroke();
       ctx.save();
       ctx.rotate(a0 + w / 2);
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = wedges[i] === 'jackpot' || wedges[i] === 'fastest' ? '#1a0d00' : '#fff';
-      ctx.font = '900 44px "Bungee", "Arial Black", sans-serif';
+      ctx.fillStyle = ['wronglose', 'double'].includes(wedges[i]) ? '#fff1d6' : '#2a1206';
+      ctx.font = '900 46px "Rubik", "Arial Black", sans-serif';
       ctx.fillText(W(wedges[i]).short, R - 28, 0);
       ctx.restore();
     }
     // bulbs
     for (let i = 0; i < n * 3; i++) {
       const a = (i / (n * 3)) * Math.PI * 2;
-      ctx.beginPath(); ctx.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 6, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 ? '#fff6c7' : '#ffd60a'; ctx.fill();
+      ctx.beginPath(); ctx.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 7, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? '#fff1d6' : '#ffc93c'; ctx.fill();
     }
     ctx.restore();
     // hub
     ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2);
     const g = ctx.createRadialGradient(cx - 20, cy - 20, 10, cx, cy, 70);
-    g.addColorStop(0, '#fff'); g.addColorStop(1, '#ff2e93');
-    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#ffd60a'; ctx.stroke();
-    ctx.fillStyle = '#0b0420'; ctx.font = '900 34px "Bungee", "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('SPIN', cx, cy + 2);
+    g.addColorStop(0, '#fff1d6'); g.addColorStop(1, '#fff1d6');
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 14; ctx.strokeStyle = '#e8432e'; ctx.stroke();
+    ctx.fillStyle = '#2a1206'; ctx.font = '36px "Shrikhand", Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Spin', cx, cy + 4);
   }
 
   function wheelFrame(t) {
@@ -376,7 +376,7 @@
   function confetti() {
     const box = document.getElementById('confetti');
     if (!box) return;
-    const colors = ['#ff2e93', '#00e5ff', '#ffd60a', '#2ee59d', '#9b5de5', '#fb5607'];
+    const colors = ['#ff7a1a', '#3cc4b8', '#ffc93c', '#e8432e', '#fff1d6', '#8fd14f'];
     let html = '';
     for (let i = 0; i < 160; i++) {
       html += `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * 3}s;animation-duration:${3 + Math.random() * 3}s;transform:rotate(${Math.random() * 360}deg)"></i>`;
