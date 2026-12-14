@@ -1,0 +1,779 @@
+// Host remote: runs the game. Every change builds a new state, saves it on
+// this phone, and sends it to the server, which passes it to the TV.
+(function () {
+  const G = window.Game;
+  const $ = (sel) => document.querySelector(sel);
+  const app = $('#app');
+
+  const LS_STATE = 'swt_state';
+  const LS_HISTORY = 'swt_history';
+  const LS_USED = 'swt_used';
+  const LS_PIN = 'swt_pin';
+  const LS_PLAYERS = 'swt_players';
+
+  let state = load(LS_STATE) || freshState();
+  let history = load(LS_HISTORY) || [];
+  let used = new Set(load(LS_USED) || []);
+  let questions = [];
+  let tvCount = 0;
+  let connStatus = 'connecting';
+  let menuOpen = false;
+  let scoresOpen = false;
+  let draftPlayers = localStorage.getItem(LS_PLAYERS) || '';
+  let draftTeamCount = 4;
+  let faceoffTimeUpHandled = false;
+
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+  }
+  function save(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+
+  function freshState() {
+    return {
+      gameId: Math.random().toString(36).slice(2, 10),
+      version: 1,
+      phase: 'lobby',
+      settings: { ...G.DEFAULT_SETTINGS },
+      teams: [],
+      order: [],
+      turnIndex: 0,
+      round: 1,
+      qInRound: 0,
+      heat: {},
+      jackpot: G.DEFAULT_SETTINGS.jackpotStart,
+      wheel: { wedges: G.buildWheel(1), startedAt: null, restAngle: 0 },
+      offered: [],
+      current: null,
+      faceoff: null,
+      overlay: null,
+      final: null,
+    };
+  }
+
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const now = () => net.now();
+  const teamById = (s, id) => s.teams.find((t) => t.id === id);
+  const chooser = (s) => teamById(s, s.order[s.turnIndex % Math.max(1, s.order.length)]);
+
+  // ---- committing state ----
+  function commit(next, { undoable = true, rerender = true } = {}) {
+    if (undoable) {
+      history.push(state);
+      if (history.length > 40) history.shift();
+      save(LS_HISTORY, history);
+    }
+    next.version = (state.version || 0) + 1;
+    state = next;
+    save(LS_STATE, state);
+    net.send({ type: 'state', state });
+    if (rerender) render();
+  }
+
+  function act(fn, opts) {
+    const next = clone(state);
+    const r = fn(next);
+    if (r === false) return;
+    commit(next, opts);
+  }
+
+  function undo() {
+    if (!history.length) return;
+    const prev = history.pop();
+    save(LS_HISTORY, history);
+    prev.version = (state.version || 0) + 1;
+    state = prev;
+    save(LS_STATE, state);
+    net.send({ type: 'state', state });
+    toast('Undone');
+    render();
+  }
+
+  function fx(name) { net.send({ type: 'fx', fx: name }); }
+
+  // ---- questions ----
+  const mainQs = () => questions.filter((q) => q.type === 'main');
+  function categories() {
+    return [...new Set(mainQs().map((q) => q.category))];
+  }
+  function unusedIn(cat) {
+    return mainQs().filter((q) => q.category === cat && !used.has(q.id));
+  }
+  function pickQuestion(type, cat, exceptId) {
+    const pool = questions.filter((q) => q.type === type && (!cat || q.category === cat) && q.id !== exceptId);
+    const fresh = pool.filter((q) => !used.has(q.id));
+    const list = fresh.length ? fresh : pool;
+    if (!list.length) return null;
+    const q = list[Math.floor(Math.random() * list.length)];
+    return { id: q.id, question: q.question, answer: q.answer, category: q.category, reused: !fresh.length };
+  }
+  function markUsed(id) {
+    if (!id) return;
+    used.add(id);
+    save(LS_USED, [...used]);
+  }
+
+  // ---- game actions ----
+  const A = {
+    makeTeams() {
+      const players = draftPlayers.split(/[\n,]+/).map((p) => p.trim()).filter(Boolean);
+      localStorage.setItem(LS_PLAYERS, draftPlayers);
+      if (players.length < draftTeamCount) return toast(`Add at least ${draftTeamCount} players`);
+      act((s) => {
+        s.teams = G.randomTeams(players, draftTeamCount);
+        s.phase = 'teams';
+      });
+      fx('whoosh');
+    },
+    reshuffle() {
+      act((s) => {
+        const players = s.teams.flatMap((t) => t.players);
+        const fresh = G.randomTeams(players, s.teams.length);
+        s.teams.forEach((t, i) => { t.players = fresh[i].players; });
+      });
+      fx('whoosh');
+    },
+    newNames() {
+      act((s) => {
+        const names = G.shuffle(G.TEAM_NAMES.filter((n) => !s.teams.some((t) => t.name === n)));
+        s.teams.forEach((t, i) => { t.name = names[i % names.length]; });
+      });
+    },
+    rename(id, name) {
+      act((s) => { const t = teamById(s, id); if (!t || !name.trim()) return false; t.name = name.trim(); }, { rerender: false });
+    },
+    movePlayer(teamId, idx) {
+      act((s) => {
+        const from = s.teams.findIndex((t) => t.id === teamId);
+        const [p] = s.teams[from].players.splice(idx, 1);
+        s.teams[(from + 1) % s.teams.length].players.push(p);
+      });
+    },
+    backToLobby() { act((s) => { s.phase = 'lobby'; }); },
+    lockTeams() {
+      if (!mainQs().length) return toast('No questions loaded yet');
+      act((s) => {
+        s.order = G.shuffle(s.teams.map((t) => t.id));
+        s.turnIndex = 0; s.round = 1; s.qInRound = 0; s.heat = {};
+        s.teams.forEach((t) => { t.score = 0; });
+        s.jackpot = s.settings.jackpotStart;
+        s.wheel = { wedges: G.buildWheel(1), startedAt: null, restAngle: 0 };
+        s.phase = 'round_intro';
+      });
+    },
+    toTurn() {
+      act((s) => {
+        s.phase = 'turn';
+        s.current = null;
+        s.offered = [];
+        s.wheel = { wedges: s.wheel.wedges, startedAt: null, restAngle: s.wheel.restAngle || 0 };
+      });
+    },
+    spin() {
+      act((s) => {
+        s.wheel = { wedges: s.wheel.wedges, startedAt: now(), stopAt: null, baseAngle: s.wheel.restAngle || 0, restAngle: s.wheel.restAngle || 0, spinId: Math.random() };
+        s.phase = 'spinning';
+      }, { undoable: false });
+    },
+    stop() {
+      act((s) => {
+        const w = s.wheel;
+        w.stopAt = now();
+        w.resultIndex = Math.floor(Math.random() * w.wedges.length);
+        w.jitter = Math.random() * 2 - 1;
+        w.restAngle = G.wheelFinalAngle(w) % 360;
+        s.current = { modifier: w.wedges[w.resultIndex], chooserId: chooser(s).id };
+      }, { undoable: false });
+    },
+    showCategories() {
+      act((s) => {
+        if (s.current.modifier !== 'jackpot') s.jackpot += s.settings.jackpotGrowth;
+        const cats = categories();
+        const withFresh = cats.filter((c) => unusedIn(c).length);
+        const pool = withFresh.length >= 3 ? withFresh : cats;
+        s.offered = G.shuffle(pool).slice(0, 3);
+        s.phase = 'categories';
+      });
+      fx('whoosh');
+    },
+    chooseCategory(cat) {
+      const q = pickQuestion('main', cat);
+      if (!q) return toast('No questions in that category');
+      act((s) => {
+        const level = Math.min(s.heat[cat] || 0, s.settings.heatMaxLevel);
+        for (const c of s.offered) if (c !== cat) s.heat[c] = Math.min((s.heat[c] || 0) + 1, s.settings.heatMaxLevel);
+        s.heat[cat] = 0;
+        Object.assign(s.current, {
+          category: cat,
+          heatLevel: level,
+          value: s.settings.baseValue + G.heatBonus(level, s.settings),
+          question: q,
+          results: {},
+          firstTeamId: null,
+          underdogIds: G.lastPlaceIds(s.teams),
+          jackpotAtStart: s.jackpot,
+        });
+        s.timer = { endsAt: now() + s.settings.answerSeconds * 1000, pausedRemaining: null, total: s.settings.answerSeconds * 1000 };
+        s.phase = 'question';
+      });
+    },
+    swapQuestion() {
+      const q = pickQuestion('main', state.current.category, state.current.question.id);
+      if (!q) return toast('No other questions in this category');
+      markUsed(state.current.question.id);
+      act((s) => {
+        s.current.question = q;
+        s.timer = { endsAt: now() + s.settings.answerSeconds * 1000, pausedRemaining: null, total: s.settings.answerSeconds * 1000 };
+      });
+    },
+    pauseTimer() {
+      act((s) => {
+        const t = s.timer;
+        if (t.pausedRemaining != null) { t.endsAt = now() + t.pausedRemaining; t.pausedRemaining = null; }
+        else t.pausedRemaining = Math.max(0, t.endsAt - now());
+      }, { undoable: false });
+    },
+    addTime() {
+      act((s) => {
+        const t = s.timer;
+        if (t.pausedRemaining != null) t.pausedRemaining += 15000;
+        else t.endsAt = Math.max(t.endsAt, now()) + 15000;
+        t.total += 15000;
+      }, { undoable: false });
+    },
+    endTimer() {
+      act((s) => { s.timer.endsAt = now(); s.timer.pausedRemaining = null; }, { undoable: false });
+    },
+    mark(teamId, val) {
+      act((s) => {
+        s.current.results[teamId] = val;
+        if (!val && s.current.firstTeamId === teamId) s.current.firstTeamId = null;
+      }, { undoable: false });
+    },
+    setFirst(teamId) {
+      act((s) => {
+        s.current.firstTeamId = s.current.firstTeamId === teamId ? null : teamId;
+        if (s.current.firstTeamId) s.current.results[teamId] = true;
+      }, { undoable: false });
+    },
+    reveal() {
+      const c = state.current;
+      if (c.modifier === 'fastest' && Object.values(c.results).some(Boolean) && !c.firstTeamId) {
+        return toast('Tap which team was FIRST');
+      }
+      markUsed(c.question.id);
+      act((s) => {
+        const r = G.scoreQuestion(s.current, s.teams, s.jackpot);
+        s.current.deltas = r.deltas;
+        s.current.jackpotPaid = r.jackpotPaid;
+        s.current.jackpotEach = r.jackpotEach;
+        s.teams.forEach((t) => { t.score += r.deltas[t.id] || 0; });
+        if (r.jackpotPaid) s.jackpot = s.settings.jackpotStart;
+        s.timer = null;
+        s.phase = 'reveal';
+        s.revealedAt = now();
+      });
+    },
+    nextQuestion() {
+      act((s) => {
+        s.qInRound += 1;
+        s.turnIndex = (s.turnIndex + 1) % s.order.length;
+        if (s.qInRound >= s.settings.questionsPerRound) {
+          s.phase = 'scoreboard';
+        } else {
+          s.phase = 'turn';
+          s.current = null;
+          s.wheel = { wedges: s.wheel.wedges, startedAt: null, restAngle: s.wheel.restAngle || 0 };
+        }
+      });
+    },
+    afterScoreboard() {
+      act((s) => {
+        if (s.round < s.settings.rounds) {
+          s.round += 1; s.qInRound = 0;
+          s.wheel = { wedges: G.buildWheel(s.round), startedAt: null, restAngle: 0 };
+          s.phase = 'round_intro';
+        } else {
+          s.faceoff = { nominees: {}, correct: {}, locked: [], q: null };
+          s.phase = 'faceoff_intro';
+        }
+      });
+    },
+    setNominee(teamId, name) {
+      act((s) => { s.faceoff.nominees[teamId] = name.trim(); }, { undoable: false, rerender: false });
+    },
+    startFaceoff() {
+      const q = pickQuestion('faceoff');
+      if (!q) return toast('No face-off questions loaded');
+      act((s) => {
+        s.faceoff.correct = {};
+        s.faceoff.locked = [];
+        s.faceoff.q = q;
+        s.faceoff.qNum = 1;
+        s.faceoff.last = null;
+        s.faceoff.endsAt = now() + s.settings.faceoffSeconds * 1000;
+        s.faceoff.usedIds = [q.id];
+        s.phase = 'faceoff';
+      });
+      faceoffTimeUpHandled = false;
+    },
+    faceoffNext(s, last) {
+      markUsed(s.faceoff.q && s.faceoff.q.id);
+      let q = null;
+      for (let i = 0; i < 20; i++) {
+        q = pickQuestion('faceoff');
+        if (!q || !s.faceoff.usedIds.includes(q.id)) break;
+      }
+      s.faceoff.last = last;
+      s.faceoff.locked = [];
+      s.faceoff.q = q;
+      s.faceoff.qNum = (s.faceoff.qNum || 1) + 1;
+      if (q) s.faceoff.usedIds.push(q.id);
+    },
+    faceoffCorrect(teamId) {
+      act((s) => {
+        const t = teamById(s, teamId);
+        t.score += s.settings.faceoffPoints;
+        s.faceoff.correct[teamId] = (s.faceoff.correct[teamId] || 0) + 1;
+        A.faceoffNext(s, { teamId, answer: s.faceoff.q.answer, at: now() });
+      });
+    },
+    faceoffWrong(teamId) {
+      act((s) => {
+        if (!s.faceoff.locked.includes(teamId)) s.faceoff.locked.push(teamId);
+      });
+    },
+    faceoffSkip() {
+      act((s) => { A.faceoffNext(s, { teamId: null, answer: s.faceoff.q.answer, at: now() }); });
+    },
+    endFaceoff() {
+      act((s) => {
+        const award = G.faceoffJackpot(s.faceoff.correct, s.teams, s.jackpot);
+        award.winners.forEach((id) => { teamById(s, id).score += award.each; });
+        s.faceoff.award = { ...award, pot: s.jackpot };
+        if (award.winners.length) s.jackpot = 0;
+        s.faceoff.endsAt = Math.min(s.faceoff.endsAt, now());
+        s.phase = 'faceoff_end';
+      });
+    },
+    toFinal() {
+      act((s) => {
+        const top = Math.max(...s.teams.map((t) => t.score));
+        const tied = s.teams.filter((t) => t.score === top).map((t) => t.id);
+        if (tied.length > 1) {
+          s.tiebreak = { teamIds: tied, q: pickQuestion('tiebreak'), showAnswer: false };
+          s.phase = 'tiebreak';
+        } else {
+          s.final = { winnerIds: tied };
+          s.phase = 'final';
+        }
+      });
+    },
+    tiebreakAnswer() { act((s) => { s.tiebreak.showAnswer = true; }); },
+    tiebreakWinner(id) {
+      act((s) => { s.final = { winnerIds: [id], viaTiebreak: true }; s.phase = 'final'; });
+    },
+    adjust(teamId, d) {
+      act((s) => { teamById(s, teamId).score += d; });
+    },
+    toggleOverlay() {
+      act((s) => { s.overlay = s.overlay === 'scores' ? null : 'scores'; }, { undoable: false });
+    },
+    newGame() {
+      if (!confirm('Start a new game? Scores will be cleared. Teams are kept.')) return;
+      act((s) => {
+        const keep = s.teams.map((t) => ({ ...t, score: 0 }));
+        Object.assign(s, freshState());
+        s.teams = keep;
+        s.phase = keep.length ? 'teams' : 'lobby';
+      });
+    },
+    resetEverything() {
+      if (!confirm('Reset everything, including teams?')) return;
+      history = []; save(LS_HISTORY, history);
+      commit(freshState(), { undoable: false });
+    },
+    resetUsed() {
+      if (!confirm('Mark all questions as unused?')) return;
+      used = new Set(); save(LS_USED, []); toast('All questions are fresh again'); render();
+    },
+    reloadQuestions() { net.send({ type: 'reload_questions' }); toast('Reloading questions'); },
+    setSetting(key, val) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n <= 0) return;
+      act((s) => { s.settings[key] = n; }, { undoable: false });
+    },
+    fullscreenTip() { toast('On the TV computer, click the TV page once, then press F11'); },
+  };
+
+  // ---- toast ----
+  let toastTimer;
+  function toast(msg) {
+    let el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  // ---- rendering ----
+  const W = (k) => G.WEDGES[k] || { label: k, color: '#555' };
+  const fmt = (n) => (n > 0 ? '+' : '') + n;
+  const remaining = (t) => (t ? (t.pausedRemaining != null ? t.pausedRemaining : Math.max(0, t.endsAt - now())) : 0);
+
+  function header() {
+    const s = state;
+    const inGame = !['lobby', 'teams'].includes(s.phase);
+    const dot = connStatus === 'connected' ? 'ok' : connStatus === 'connecting' ? 'wait' : 'bad';
+    return `
+      <header class="bar">
+        <div class="conn ${dot}" title="${esc(connStatus)}"></div>
+        <div class="bar-mid">
+          ${inGame ? `<b>${s.phase.startsWith('faceoff') || ['tiebreak', 'final'].includes(s.phase) ? 'FINALE' : `Round ${s.round} · Q ${Math.min(s.qInRound + 1, s.settings.questionsPerRound)}/${s.settings.questionsPerRound}`}</b>
+          <span class="pot">Jackpot ${s.jackpot}</span>` : '<b>Spin &amp; Win Trivia</b>'}
+        </div>
+        <div class="tvs ${tvCount ? '' : 'none'}">TV ${tvCount ? '✓' : '✗'}</div>
+        <button class="icon" data-a="menu">☰</button>
+      </header>`;
+  }
+
+  function scoresPanel() {
+    const s = state;
+    if (!s.teams.length || ['lobby', 'teams'].includes(s.phase)) return '';
+    const rows = G.standings(s.teams).map((t) => `
+      <div class="score-row">
+        <span class="swatch" style="background:${t.color}"></span>
+        <span class="sname">${esc(t.name)}</span>
+        <span class="spts">${t.score}</span>
+        ${scoresOpen ? `<button class="sm" data-a="adjust" data-id="${t.id}" data-d="-5">−5</button><button class="sm" data-a="adjust" data-id="${t.id}" data-d="5">+5</button>` : ''}
+      </div>`).join('');
+    return `
+      <section class="scores ${scoresOpen ? 'open' : ''}">
+        <div class="scores-head" data-a="scores">
+          <span>Scores</span><span class="hint">${scoresOpen ? 'tap to hide' : 'tap to adjust'}</span>
+        </div>
+        ${rows}
+        <div class="row">
+          <button class="ghost" data-a="undo" ${history.length ? '' : 'disabled'}>↶ Undo</button>
+          <button class="ghost" data-a="overlay">${s.overlay === 'scores' ? 'Hide' : 'Show'} scores on TV</button>
+        </div>
+      </section>`;
+  }
+
+  function menu() {
+    if (!menuOpen) return '';
+    const s = state.settings;
+    const setting = (k, label) => `<label class="setting">${label}<input type="number" inputmode="numeric" data-setting="${k}" value="${s[k]}"></label>`;
+    const total = questions.length, fresh = questions.filter((q) => !used.has(q.id)).length;
+    return `
+      <div class="menu-back" data-a="menu"></div>
+      <div class="menu">
+        <h3>Menu</h3>
+        <button data-a="undo" ${history.length ? '' : 'disabled'}>↶ Undo last action</button>
+        <button data-a="overlay">${state.overlay === 'scores' ? 'Hide' : 'Show'} scoreboard on TV</button>
+        <button data-a="newGame">New game (keep teams)</button>
+        <button data-a="resetEverything" class="danger">Reset everything</button>
+        <h4>Questions</h4>
+        <p class="muted">${fresh} of ${total} questions unused · ${categories().length} categories</p>
+        <button data-a="reloadQuestions">Reload questions</button>
+        <button data-a="resetUsed">Mark all questions unused</button>
+        <h4>Settings</h4>
+        ${setting('rounds', 'Rounds')}
+        ${setting('questionsPerRound', 'Questions per round')}
+        ${setting('answerSeconds', 'Answer time (seconds)')}
+        ${setting('faceoffSeconds', 'Face-off length (seconds)')}
+        ${setting('faceoffPoints', 'Face-off points per answer')}
+        ${setting('baseValue', 'Points per correct answer')}
+        <p class="muted">TV page: <b>${esc(location.origin)}/tv</b></p>
+        <button data-a="menu" class="primary">Close</button>
+      </div>`;
+  }
+
+  function teamMarkButtons() {
+    const c = state.current;
+    const fastest = c.modifier === 'fastest';
+    return state.teams.map((t) => {
+      const r = c.results[t.id];
+      const first = c.firstTeamId === t.id;
+      const under = c.modifier === 'underdog' && (c.underdogIds || []).includes(t.id);
+      return `
+        <div class="mark-row" style="--tc:${t.color}">
+          <span class="mname">${esc(t.name)}${under ? ' <em>underdog</em>' : ''}</span>
+          ${fastest ? `<button class="first ${first ? 'on' : ''}" data-a="first" data-id="${t.id}">1st</button>` : ''}
+          <button class="yes ${r === true ? 'on' : ''}" data-a="mark" data-id="${t.id}" data-v="1">✓</button>
+          <button class="no ${r === false || r === undefined ? 'on' : ''}" data-a="mark" data-id="${t.id}" data-v="0">✗</button>
+        </div>`;
+    }).join('');
+  }
+
+  function previewDeltas() {
+    const c = state.current;
+    const r = G.scoreQuestion(c, state.teams, state.jackpot);
+    return state.teams.map((t) => `<span class="pv" style="--tc:${t.color}">${esc(t.name.split(' ').slice(-1)[0])} <b>${fmt(r.deltas[t.id])}</b></span>`).join('');
+  }
+
+  function body() {
+    const s = state;
+    switch (s.phase) {
+      case 'lobby':
+        return `
+          <h2>Set up teams</h2>
+          <label class="lbl">Players (one per line or comma separated)</label>
+          <textarea id="players" rows="10" placeholder="Alex&#10;Sam&#10;Jordan&#10;...">${esc(draftPlayers)}</textarea>
+          <label class="lbl">Number of teams</label>
+          <div class="seg">${[2, 3, 4, 5, 6].map((n) => `<button class="${draftTeamCount === n ? 'on' : ''}" data-a="teamCount" data-n="${n}">${n}</button>`).join('')}</div>
+          <button class="primary big" data-a="makeTeams">🎲 Randomise teams</button>
+          <p class="muted">${questions.length ? `${mainQs().length} questions in ${categories().length} categories loaded.` : 'Loading questions…'}</p>`;
+      case 'teams':
+        return `
+          <h2>Teams</h2>
+          <p class="muted">Tap a player to move them to the next team. Edit a team name by typing over it.</p>
+          ${s.teams.map((t) => `
+            <div class="team-card" style="--tc:${t.color}">
+              <input class="tname" data-rename="${t.id}" value="${esc(t.name)}">
+              <div class="chips">${t.players.map((p, i) => `<button class="chip" data-a="move" data-id="${t.id}" data-i="${i}">${esc(p)}</button>`).join('')}</div>
+            </div>`).join('')}
+          <div class="row">
+            <button data-a="reshuffle">🔀 Re-shuffle</button>
+            <button data-a="newNames">🏷️ New names</button>
+          </div>
+          <button class="ghost" data-a="backToLobby">← Edit players</button>
+          <button class="primary big" data-a="lockTeams">Lock teams &amp; start</button>`;
+      case 'round_intro':
+        return `
+          <h2>Round ${s.round}</h2>
+          <p class="muted">The TV is showing this round's wheel.</p>
+          <div class="wedge-list">${Object.entries(countWedges(s.wheel.wedges)).map(([k, n]) => `<span style="--wc:${W(k).color}">${W(k).label} ×${n}</span>`).join('')}</div>
+          <button class="primary big" data-a="toTurn">Start round ${s.round}</button>`;
+      case 'turn':
+        return `
+          <h2 style="color:${chooser(s).color}">${esc(chooser(s).name)}</h2>
+          <p>They choose the category. Spin first so they know the stakes.</p>
+          <button class="primary huge" data-a="spin">🎡 SPIN</button>`;
+      case 'spinning': {
+        const landed = s.wheel.stopAt && G.wheelLanded(s.wheel, now());
+        if (!s.wheel.stopAt) {
+          return `
+            <h2 style="color:${chooser(s).color}">${esc(chooser(s).name)}</h2>
+            <p>Tap STOP when they shout “Stop!”</p>
+            <button class="danger huge" data-a="stop">✋ STOP</button>`;
+        }
+        const k = s.current.modifier;
+        return `
+          <h2>The wheel is slowing…</h2>
+          <div class="result-chip" style="--wc:${W(k).color}">${landed ? W(k).label : '…'}</div>
+          <p class="muted" data-wheel-status>${landed ? esc(W(k).desc) : 'Wait for it to land on the TV'}</p>
+          <button class="primary big" data-a="showCategories" ${landed ? '' : 'disabled'} data-needs-landed>Show categories</button>`;
+      }
+      case 'categories':
+        return `
+          <h2 style="color:${chooser(s).color}">${esc(chooser(s).name)} choose…</h2>
+          <div class="result-chip small" style="--wc:${W(s.current.modifier).color}">${W(s.current.modifier).label}</div>
+          ${s.offered.map((c) => {
+            const lvl = Math.min(s.heat[c] || 0, s.settings.heatMaxLevel);
+            return `<button class="cat big" data-a="choose" data-cat="${esc(c)}">${esc(c)}<span class="heat">${'🔥'.repeat(lvl)}${lvl ? ` +${G.heatBonus(lvl, s.settings)}` : ''}</span></button>`;
+          }).join('')}`;
+      case 'question': {
+        const c = s.current;
+        return `
+          <div class="qmeta"><span>${esc(c.category)}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `Pot ${s.jackpot}` : `${c.value} pts`}</span></div>
+          <div class="qbox">${esc(c.question.question)}</div>
+          <div class="abox">Answer: <b>${esc(c.question.answer)}</b></div>
+          ${c.question.reused ? '<p class="warn">All questions in this category have been used; this is a repeat.</p>' : ''}
+          <div class="timer-row">
+            <span class="timer" data-timer>${Math.ceil(remaining(s.timer) / 1000)}</span>
+            <button data-a="pause">${s.timer.pausedRemaining != null ? '▶ Resume' : '⏸ Pause'}</button>
+            <button data-a="addTime">+15s</button>
+            <button data-a="endTimer">Boards up!</button>
+          </div>
+          <h3>Mark answers ${c.modifier === 'fastest' ? '<small>(tap 1st for the fastest correct team)</small>' : ''}</h3>
+          ${teamMarkButtons()}
+          <div class="preview">${previewDeltas()}</div>
+          <button class="primary big" data-a="reveal">Reveal answer &amp; score</button>
+          <button class="ghost" data-a="swap">Swap for another question</button>`;
+      }
+      case 'reveal': {
+        const c = s.current;
+        const last = s.qInRound + 1 >= s.settings.questionsPerRound;
+        return `
+          <h2>Answer: ${esc(c.question.answer)}</h2>
+          <div class="deltas">${s.teams.map((t) => `<div style="--tc:${t.color}"><span>${esc(t.name)}</span><b class="${c.deltas[t.id] < 0 ? 'neg' : ''}">${fmt(c.deltas[t.id])}</b></div>`).join('')}</div>
+          ${c.jackpotPaid ? `<p class="gold">Jackpot of ${c.jackpotPaid} paid out!</p>` : ''}
+          <button class="primary big" data-a="nextQuestion">${last ? 'End of round → scoreboard' : 'Next question'}</button>
+          <button class="ghost" data-a="undo">↶ Undo scoring (fix a mark)</button>`;
+      }
+      case 'scoreboard':
+        return `
+          <h2>End of round ${s.round}</h2>
+          <p class="muted">The TV is showing the scoreboard.</p>
+          <button class="primary big" data-a="afterScoreboard">${s.round < s.settings.rounds ? `Go to round ${s.round + 1}` : 'Start the finale'}</button>`;
+      case 'faceoff_intro':
+        return `
+          <h2>Face-off finale</h2>
+          <p>Each team sends one player up. Type their names (optional).</p>
+          ${s.teams.map((t) => `<label class="lbl" style="color:${t.color}">${esc(t.name)}</label><input class="nominee" data-nominee="${t.id}" value="${esc(s.faceoff.nominees[t.id] || '')}" placeholder="Player name">`).join('')}
+          <p class="muted">${s.settings.faceoffSeconds} seconds · ${s.settings.faceoffPoints} points per answer · leftover Jackpot (${s.jackpot}) goes to whoever gets the most right.</p>
+          <button class="primary huge" data-a="startFaceoff">▶ START</button>`;
+      case 'faceoff': {
+        const f = s.faceoff;
+        const left = Math.max(0, f.endsAt - now());
+        return `
+          <div class="timer-row"><span class="timer big" data-faceoff-timer>${Math.ceil(left / 1000)}</span><span class="muted">Q${f.qNum}</span></div>
+          ${f.q ? `<div class="qbox">${esc(f.q.question)}</div><div class="abox">Answer: <b>${esc(f.q.answer)}</b></div>` : '<p class="warn">Out of face-off questions!</p>'}
+          ${s.teams.map((t) => {
+            const locked = f.locked.includes(t.id);
+            return `<div class="mark-row ${locked ? 'locked' : ''}" style="--tc:${t.color}">
+              <span class="mname">${esc(f.nominees[t.id] || t.name)} <em>${f.correct[t.id] || 0}</em></span>
+              <button class="yes" data-a="foCorrect" data-id="${t.id}" ${locked || !f.q ? 'disabled' : ''}>✓</button>
+              <button class="no" data-a="foWrong" data-id="${t.id}" ${locked || !f.q ? 'disabled' : ''}>✗</button>
+            </div>`;
+          }).join('')}
+          <div class="row"><button data-a="foSkip" ${f.q ? '' : 'disabled'}>Skip ⏭</button><button class="ghost" data-a="endFaceoff">End now</button></div>`;
+      }
+      case 'faceoff_end': {
+        const a = s.faceoff.award;
+        return `
+          <h2>Time's up!</h2>
+          ${a.winners.length ? `<p class="gold">Jackpot ${a.pot}: ${a.winners.map((id) => esc(teamById(s, id).name)).join(' & ')} get +${a.each}</p>` : '<p class="muted">No jackpot awarded.</p>'}
+          <button class="primary big" data-a="toFinal">Reveal final scores 🏆</button>`;
+      }
+      case 'tiebreak': {
+        const tb = s.tiebreak;
+        return `
+          <h2>Tiebreaker!</h2>
+          <p>Tied teams write a number. Closest wins.</p>
+          ${tb.q ? `<div class="qbox">${esc(tb.q.question)}</div><div class="abox">Answer: <b>${esc(tb.q.answer)}</b></div>` : '<p class="warn">No tiebreaker questions loaded; ask one of your own.</p>'}
+          <button data-a="tbAnswer" ${tb.showAnswer ? 'disabled' : ''}>Show answer on TV</button>
+          <h3>Who was closest?</h3>
+          ${tb.teamIds.map((id) => `<button class="big" style="border-color:${teamById(s, id).color}" data-a="tbWinner" data-id="${id}">${esc(teamById(s, id).name)}</button>`).join('')}`;
+      }
+      case 'final':
+        return `
+          <h2>🏆 ${s.final.winnerIds.map((id) => esc(teamById(s, id).name)).join(' & ')} win!</h2>
+          <p class="muted">The TV is celebrating.</p>
+          <button class="big" data-a="newGame">New game (keep teams)</button>`;
+      default:
+        return `<p>Unknown screen. <button data-a="resetEverything">Reset</button></p>`;
+    }
+  }
+
+  function countWedges(list) {
+    const c = {};
+    for (const k of list) c[k] = (c[k] || 0) + 1;
+    return c;
+  }
+
+  function render() {
+    const scrollY = window.scrollY;
+    app.innerHTML = `${header()}<main>${body()}</main>${scoresPanel()}${menu()}`;
+    window.scrollTo(0, scrollY);
+  }
+
+  // live-updating bits without a full re-render
+  function tick() {
+    const s = state;
+    if (s.phase === 'question' && s.timer) {
+      const el = document.querySelector('[data-timer]');
+      if (el) el.textContent = Math.ceil(remaining(s.timer) / 1000);
+    }
+    if (s.phase === 'spinning' && s.wheel.stopAt) {
+      const btn = document.querySelector('[data-needs-landed]');
+      if (btn && btn.disabled && G.wheelLanded(s.wheel, now())) render();
+    }
+    if (s.phase === 'faceoff') {
+      const left = Math.max(0, s.faceoff.endsAt - now());
+      const el = document.querySelector('[data-faceoff-timer]');
+      if (el) el.textContent = Math.ceil(left / 1000);
+      if (left <= 0 && !faceoffTimeUpHandled) {
+        faceoffTimeUpHandled = true;
+        A.endFaceoff();
+      }
+    }
+  }
+  setInterval(tick, 200);
+
+  // ---- events ----
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]');
+    if (!b || b.disabled) return;
+    const id = b.dataset.id;
+    switch (b.dataset.a) {
+      case 'menu': menuOpen = !menuOpen; render(); break;
+      case 'scores': scoresOpen = !scoresOpen; render(); break;
+      case 'undo': menuOpen = false; undo(); break;
+      case 'overlay': A.toggleOverlay(); break;
+      case 'adjust': A.adjust(id, Number(b.dataset.d)); break;
+      case 'teamCount': draftTeamCount = Number(b.dataset.n); render(); break;
+      case 'makeTeams': A.makeTeams(); break;
+      case 'reshuffle': A.reshuffle(); break;
+      case 'newNames': A.newNames(); break;
+      case 'move': A.movePlayer(id, Number(b.dataset.i)); break;
+      case 'backToLobby': A.backToLobby(); break;
+      case 'lockTeams': A.lockTeams(); break;
+      case 'toTurn': A.toTurn(); break;
+      case 'spin': A.spin(); break;
+      case 'stop': A.stop(); break;
+      case 'showCategories': A.showCategories(); break;
+      case 'choose': A.chooseCategory(b.dataset.cat); break;
+      case 'swap': A.swapQuestion(); break;
+      case 'pause': A.pauseTimer(); break;
+      case 'addTime': A.addTime(); break;
+      case 'endTimer': A.endTimer(); break;
+      case 'mark': A.mark(id, b.dataset.v === '1'); break;
+      case 'first': A.setFirst(id); break;
+      case 'reveal': A.reveal(); break;
+      case 'nextQuestion': A.nextQuestion(); break;
+      case 'afterScoreboard': A.afterScoreboard(); break;
+      case 'startFaceoff': A.startFaceoff(); break;
+      case 'foCorrect': A.faceoffCorrect(id); break;
+      case 'foWrong': A.faceoffWrong(id); break;
+      case 'foSkip': A.faceoffSkip(); break;
+      case 'endFaceoff': A.endFaceoff(); break;
+      case 'toFinal': A.toFinal(); break;
+      case 'tbAnswer': A.tiebreakAnswer(); break;
+      case 'tbWinner': A.tiebreakWinner(id); break;
+      case 'newGame': menuOpen = false; A.newGame(); break;
+      case 'resetEverything': menuOpen = false; A.resetEverything(); break;
+      case 'resetUsed': A.resetUsed(); break;
+      case 'reloadQuestions': A.reloadQuestions(); break;
+    }
+  });
+
+  app.addEventListener('input', (e) => {
+    if (e.target.id === 'players') { draftPlayers = e.target.value; localStorage.setItem(LS_PLAYERS, draftPlayers); }
+  });
+  app.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.rename) A.rename(t.dataset.rename, t.value);
+    if (t.dataset.nominee) A.setNominee(t.dataset.nominee, t.value);
+    if (t.dataset.setting) A.setSetting(t.dataset.setting, t.value);
+  });
+
+  // ---- connection ----
+  const net = new Net({
+    role: 'host',
+    pin: localStorage.getItem(LS_PIN) || '',
+    onStatus(s) { connStatus = s; const el = document.querySelector('.conn'); if (el) el.className = 'conn ' + (s === 'connected' ? 'ok' : s === 'connecting' ? 'wait' : 'bad'); },
+    onWelcome(msg) {
+      if (msg.questions) questions = msg.questions;
+      const remote = msg.state;
+      if (remote && remote.gameId === state.gameId && remote.version > state.version) {
+        state = remote; save(LS_STATE, state);
+      } else {
+        // server is empty (restarted) or behind: send our copy
+        net.send({ type: 'state', state });
+      }
+      render();
+    },
+    onQuestions(qs) { questions = qs; toast(`${qs.length} questions loaded`); render(); },
+    onPresence(p) { tvCount = p.tvs; const el = document.querySelector('.tvs'); if (el) { el.textContent = `TV ${tvCount ? '✓' : '✗'}`; el.classList.toggle('none', !tvCount); } },
+    onAuthError() {
+      const pin = prompt('Enter the host PIN');
+      if (pin != null) { localStorage.setItem(LS_PIN, pin); location.reload(); }
+    },
+  });
+
+  render();
+})();

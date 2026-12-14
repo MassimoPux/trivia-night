@@ -1,0 +1,17 @@
+{
+  "name": "trivia-night",
+  "version": "1.0.0",
+  "description": "Spin & Win Trivia: TV display and phone host remote for a live trivia night",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

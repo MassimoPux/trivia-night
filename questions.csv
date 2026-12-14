@@ -1,0 +1,69 @@
+type,category,question,answer
+main,General Knowledge,How many sides does a hexagon have?,6
+main,General Knowledge,What colour do you get by mixing blue and yellow?,Green
+main,General Knowledge,How many days are in a leap year?,366
+main,Geography,What is the capital of Canada?,Ottawa
+main,Geography,Which is the longest river in Africa?,The Nile
+main,Geography,On which continent is the country Peru?,South America
+main,History,In what year did the Berlin Wall fall?,1989
+main,History,Who was the first person to walk on the Moon?,Neil Armstrong
+main,History,Which ancient civilisation built Machu Picchu?,The Inca
+main,Science & Nature,What gas do plants absorb from the air?,Carbon dioxide
+main,Science & Nature,What is the chemical symbol for gold?,Au
+main,Science & Nature,Which planet is known as the Red Planet?,Mars
+main,Sport,How many players does a soccer team have on the field?,11
+main,Sport,In which sport would you perform a slam dunk?,Basketball
+main,Sport,How many rings are on the Olympic flag?,5
+main,Movies & TV,Which animated film features a clownfish searching for his son?,Finding Nemo
+main,Movies & TV,What is the name of the wizarding school in Harry Potter?,Hogwarts
+main,Movies & TV,Which sitcom is set in a coffee shop called Central Perk?,Friends
+main,Music,Which instrument has 88 keys?,Piano
+main,Music,How many strings does a standard guitar have?,6
+main,Music,Which band released the album Abbey Road?,The Beatles
+main,Food & Drink,What is the main ingredient in guacamole?,Avocado
+main,Food & Drink,Which country does the dish paella come from?,Spain
+main,Food & Drink,What type of pastry is used to make profiteroles?,Choux pastry
+main,Australia,What is Australia's largest city by population?,Sydney
+main,Australia,What is the capital city of Australia?,Canberra
+main,Australia,Which Australian animal lays eggs and has a duck-like bill?,Platypus
+main,Animals,What is the fastest land animal?,Cheetah
+main,Animals,How many legs does a spider have?,8
+main,Animals,What is a baby kangaroo called?,A joey
+main,Words & Language,What is the plural of cactus?,Cacti
+main,Words & Language,What is a word that reads the same backwards called?,A palindrome
+main,Words & Language,How many letters are in the English alphabet?,26
+main,Pop Culture & Tech,What does the www in a web address stand for?,World Wide Web
+main,Pop Culture & Tech,Which company makes the iPhone?,Apple
+main,Pop Culture & Tech,What is the name of the yellow Pokemon that says its own name?,Pikachu
+faceoff,Face-off,What is 7 times 8?,56
+faceoff,Face-off,What is the largest ocean on Earth?,Pacific
+faceoff,Face-off,What colour is a ripe banana?,Yellow
+faceoff,Face-off,How many minutes are in an hour?,60
+faceoff,Face-off,What is the capital of France?,Paris
+faceoff,Face-off,What is frozen water called?,Ice
+faceoff,Face-off,How many wheels does a tricycle have?,3
+faceoff,Face-off,Which planet do we live on?,Earth
+faceoff,Face-off,What is the opposite of hot?,Cold
+faceoff,Face-off,How many months are in a year?,12
+faceoff,Face-off,What animal is known as the King of the Jungle?,Lion
+faceoff,Face-off,What is 100 divided by 4?,25
+faceoff,Face-off,What is the capital of Japan?,Tokyo
+faceoff,Face-off,What shape has three sides?,Triangle
+faceoff,Face-off,What do bees make?,Honey
+faceoff,Face-off,How many continents are there?,7
+faceoff,Face-off,What is the tallest animal in the world?,Giraffe
+faceoff,Face-off,What is the boiling point of water in Celsius?,100
+faceoff,Face-off,Which month comes after March?,April
+faceoff,Face-off,What is 9 squared?,81
+faceoff,Face-off,What colour are emeralds?,Green
+faceoff,Face-off,How many legs does an insect have?,6
+faceoff,Face-off,What is the capital of Italy?,Rome
+faceoff,Face-off,What is the largest planet in our solar system?,Jupiter
+faceoff,Face-off,How many hours are in a day?,24
+faceoff,Face-off,What is 15 plus 27?,42
+faceoff,Face-off,What language is mainly spoken in Brazil?,Portuguese
+faceoff,Face-off,Which bird is a symbol of peace?,Dove
+faceoff,Face-off,What is the hardest natural substance?,Diamond
+tiebreak,Tiebreaker,How many bones are in the adult human body?,206
+tiebreak,Tiebreaker,In what year did the Sydney Opera House open?,1973
+tiebreak,Tiebreaker,How many kilometres long is the Great Wall of China (official 2012 survey)?,"21,196"

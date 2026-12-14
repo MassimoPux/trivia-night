@@ -1,0 +1,466 @@
+// TV display: draws whatever the host's state says, with the wheel,
+// timers, sounds and animations worked out locally.
+(function () {
+  const G = window.Game;
+  const S = window.Sound;
+  const stage = document.getElementById('stage');
+  const screenEl = document.getElementById('screen');
+  const overlayEl = document.getElementById('overlay');
+  const statusEl = document.getElementById('status');
+
+  let state = null;
+  let prev = null;
+  let wheelCanvas = null;
+  let lastWedgeIdx = null;
+  let landedKey = null;
+  let lastBeepSecond = null;
+  let lastFoSecond = null;
+  let renderedKey = '';
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const W = (k) => G.WEDGES[k] || { label: k, short: k, color: '#555', desc: '' };
+  const teamById = (id) => state.teams.find((t) => t.id === id);
+  const chooser = () => teamById(state.order[state.turnIndex % Math.max(1, state.order.length)]);
+  const fmt = (n) => (n > 0 ? '+' : '') + n;
+
+  // ---- scale the 1920x1080 stage to fit the screen ----
+  function fit() {
+    const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // ---- start overlay (needed so the browser allows sound) ----
+  const startEl = document.getElementById('start');
+  startEl.addEventListener('click', () => {
+    S.unlock();
+    startEl.remove();
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  });
+
+  // ---- pieces ----
+  function scoreStrip(highlight) {
+    if (!state.teams.length) return '';
+    return `<div class="strip">${state.teams.map((t) => `
+      <div class="strip-team ${highlight === t.id ? 'hl' : ''}" style="--tc:${t.color}">
+        <span class="st-name">${esc(t.name)}</span><span class="st-score">${t.score}</span>
+      </div>`).join('')}</div>`;
+  }
+
+  function topBar() {
+    const finale = state.phase.startsWith('faceoff') || ['tiebreak', 'final'].includes(state.phase);
+    return `<div class="topbar">
+      <div class="logo-sm">SPIN <span>&amp;</span> WIN</div>
+      <div class="tb-round">${finale ? 'THE FINALE' : `ROUND ${state.round} <small>· QUESTION ${Math.min(state.qInRound + 1, state.settings.questionsPerRound)} OF ${state.settings.questionsPerRound}</small>`}</div>
+      <div class="jackpot-pill"><span>JACKPOT</span><b>${state.jackpot}</b></div>
+    </div>`;
+  }
+
+  function wedgeLegend(wedges) {
+    const counts = {};
+    wedges.forEach((k) => { counts[k] = (counts[k] || 0) + 1; });
+    return Object.entries(counts).map(([k, n]) => `
+      <div class="legend-item" style="--wc:${W(k).color}"><b>${W(k).label}</b><span>${n}×</span><p>${esc(W(k).desc)}</p></div>`).join('');
+  }
+
+  function flames(level) {
+    return level ? `<div class="flames l${level}">${'<i></i>'.repeat(level)}</div>` : '';
+  }
+
+  // ---- screens ----
+  function view() {
+    const s = state;
+    switch (s.phase) {
+      case 'lobby':
+        return `<div class="center col">
+          <div class="logo"><span class="l1">SPIN</span><span class="l2">&amp;</span><span class="l3">WIN</span><span class="l4">TRIVIA</span></div>
+          <p class="sub pulse">Get your whiteboards ready…</p></div>`;
+      case 'teams':
+        return `<div class="col full">
+          <h1 class="title">THE TEAMS</h1>
+          <div class="team-grid n${s.teams.length}">${s.teams.map((t, i) => `
+            <div class="team-tile pop" style="--tc:${t.color}; animation-delay:${i * 0.12}s">
+              <h2>${esc(t.name)}</h2>
+              <ul>${t.players.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+            </div>`).join('')}</div>
+          ${s.order.length ? '' : ''}</div>`;
+      case 'round_intro':
+        return `${topBar()}<div class="split">
+          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          <div class="side">
+            <h1 class="round-title">ROUND ${s.round}</h1>
+            ${s.round > 1 ? '<p class="sub warnc">The wheel has changed…</p>' : '<p class="sub">Here is the wheel</p>'}
+            <div class="legend">${wedgeLegend(s.wheel.wedges)}</div>
+            ${s.round === 1 ? `<div class="order"><span>Choosing order:</span> ${s.order.map((id) => `<b style="color:${teamById(id).color}">${esc(teamById(id).name)}</b>`).join(' → ')}</div>` : ''}
+          </div></div>${scoreStrip()}`;
+      case 'turn':
+      case 'spinning': {
+        const c = chooser();
+        return `${topBar()}<div class="split">
+          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          <div class="side">
+            <p class="sub">Choosing this time</p>
+            <h1 class="chooser" style="color:${c.color}">${esc(c.name)}</h1>
+            <div id="wheel-result"></div>
+            <p class="hint" id="wheel-hint">${s.phase === 'turn' ? 'Get ready to spin!' : s.wheel.stopAt ? '' : 'Shout <b>STOP!</b> when you are ready'}</p>
+          </div></div>${scoreStrip(c.id)}`;
+      }
+      case 'categories': {
+        const c = chooser();
+        const m = s.current.modifier;
+        return `${topBar()}<div class="col full">
+          <div class="cat-head"><h1 style="color:${c.color}">${esc(c.name)}, pick a category</h1>
+          <div class="mod-chip" style="--wc:${W(m).color}">${W(m).label}</div></div>
+          <div class="cats">${s.offered.map((cat, i) => {
+            const lvl = Math.min(s.heat[cat] || 0, s.settings.heatMaxLevel);
+            return `<div class="cat-tile heat${lvl} pop" style="animation-delay:${i * 0.15}s">
+              ${flames(lvl)}
+              <div class="cat-name">${esc(cat)}</div>
+              <div class="cat-val">${lvl ? `+${G.heatBonus(lvl, s.settings)} HEAT` : '&nbsp;'}</div>
+            </div>`;
+          }).join('')}</div></div>${scoreStrip(c.id)}`;
+      }
+      case 'question': {
+        const q = s.current;
+        const m = q.modifier;
+        return `${topBar()}<div class="qscreen">
+          <div class="qhead">
+            <div class="qcat">${esc(q.category)}${q.heatLevel ? ` ${flames(q.heatLevel)}` : ''}</div>
+            <div class="mod-chip" style="--wc:${W(m).color}">${W(m).label}</div>
+            <div class="qval">${m === 'jackpot' ? `JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
+          </div>
+          <div class="qtext">${esc(q.question.question)}</div>
+          <div class="qfoot">
+            <div class="mod-desc" style="--wc:${W(m).color}">${esc(W(m).desc)}${m === 'underdog' ? ` <b>(${q.underdogIds.map((id) => esc(teamById(id).name)).join(', ')})</b>` : ''}</div>
+            <div class="timer-ring" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="prog" id="timer-prog"/></svg><span id="timer-num"></span></div>
+          </div>
+          <div class="boards-up" id="boards-up">BOARDS UP!</div>
+        </div>${scoreStrip()}`;
+      }
+      case 'reveal': {
+        const q = s.current;
+        return `${topBar()}<div class="col full">
+          <p class="sub">${esc(q.question.question)}</p>
+          <div class="answer pop">${esc(q.question.answer)}</div>
+          ${q.jackpotPaid ? `<div class="jackpot-win pop">JACKPOT! +${q.jackpotEach} each</div>` : ''}
+          <div class="results">${s.teams.map((t, i) => {
+            const ok = q.results[t.id] === true;
+            const d = q.deltas[t.id];
+            const first = q.modifier === 'fastest' && q.firstTeamId === t.id;
+            return `<div class="res-tile ${ok ? 'ok' : 'bad'} flip" style="--tc:${t.color}; animation-delay:${0.6 + i * 0.25}s">
+              <div class="res-name">${esc(t.name)}</div>
+              <div class="res-mark">${ok ? '✓' : '✗'}${first ? '<small>FIRST!</small>' : ''}</div>
+              <div class="res-delta ${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d ? fmt(d) : '0'}</div>
+              <div class="res-total">${t.score}</div>
+            </div>`;
+          }).join('')}</div></div>`;
+      }
+      case 'scoreboard':
+        return `${topBar()}${leaderboard(`END OF ROUND ${s.round}`)}`;
+      case 'faceoff_intro':
+        return `<div class="col full">
+          <h1 class="title big-glow">FACE-OFF!</h1>
+          <p class="sub">One player from each team. First correct answer shouted wins <b>${s.settings.faceoffPoints}</b> points. Wrong answer? You're locked out until the next question.</p>
+          <div class="lineup">${s.teams.map((t, i) => `
+            <div class="lineup-tile pop" style="--tc:${t.color}; animation-delay:${i * 0.15}s">
+              <div class="ln-player">${esc(s.faceoff.nominees[t.id] || '???')}</div><div class="ln-team">${esc(t.name)}</div>
+            </div>`).join('')}</div>
+          <div class="jackpot-note">Most correct answers also wins the <b>JACKPOT: ${s.jackpot}</b></div>
+          <p class="sub">${s.settings.faceoffSeconds} seconds on the clock</p></div>`;
+      case 'faceoff': {
+        const f = s.faceoff;
+        return `<div class="fo">
+          <div class="fo-top"><div class="fo-clock" id="fo-clock"></div><div class="jackpot-pill big"><span>JACKPOT</span><b>${s.jackpot}</b></div></div>
+          <div class="fo-q" id="fo-q">${f.q ? esc(f.q.question) : 'Out of questions!'}</div>
+          ${f.last && f.last.teamId ? `<div class="fo-last pop" style="--tc:${teamById(f.last.teamId).color}" data-at="${f.last.at}">✓ ${esc(f.last.answer)} <span>${esc(f.nominees[f.last.teamId] || teamById(f.last.teamId).name)}</span></div>` : f.last ? `<div class="fo-last skip pop">Skipped: ${esc(f.last.answer)}</div>` : '<div class="fo-last empty"></div>'}
+          <div class="lineup">${s.teams.map((t) => `
+            <div class="lineup-tile ${f.locked.includes(t.id) ? 'locked' : ''} ${f.last && f.last.teamId === t.id ? 'bump' : ''}" style="--tc:${t.color}">
+              <div class="ln-player">${esc(f.nominees[t.id] || t.name)}</div>
+              <div class="ln-count">${f.correct[t.id] || 0}</div>
+              <div class="ln-team">${esc(t.name)} · ${t.score}</div>
+            </div>`).join('')}</div></div>`;
+      }
+      case 'faceoff_end': {
+        const a = s.faceoff.award;
+        return `<div class="col full center">
+          <h1 class="title big-glow">TIME'S UP!</h1>
+          <div class="lineup">${s.teams.map((t) => `
+            <div class="lineup-tile ${a.winners.includes(t.id) ? 'winner' : ''}" style="--tc:${t.color}">
+              <div class="ln-player">${esc(s.faceoff.nominees[t.id] || t.name)}</div>
+              <div class="ln-count">${s.faceoff.correct[t.id] || 0}</div>
+              <div class="ln-team">${esc(t.name)}</div>
+            </div>`).join('')}</div>
+          ${a.winners.length ? `<div class="jackpot-win pop">JACKPOT ${a.pot} → ${a.winners.map((id) => esc(teamById(id).name)).join(' &amp; ')}${a.winners.length > 1 ? ` (+${a.each} each)` : ''}</div>` : ''}
+          <p class="sub pulse">Final scores coming up…</p></div>`;
+      }
+      case 'tiebreak': {
+        const tb = s.tiebreak;
+        return `<div class="col full center">
+          <h1 class="title big-glow">TIEBREAKER!</h1>
+          <p class="sub">${tb.teamIds.map((id) => `<b style="color:${teamById(id).color}">${esc(teamById(id).name)}</b>`).join(' vs ')}: write down a number. Closest wins!</p>
+          <div class="qtext small">${tb.q ? esc(tb.q.question) : 'Listen to the host…'}</div>
+          ${tb.showAnswer && tb.q ? `<div class="answer pop">${esc(tb.q.answer)}</div>` : ''}</div>`;
+      }
+      case 'final': {
+        const winners = s.final.winnerIds.map(teamById);
+        return `<div class="col full center">
+          <div class="confetti" id="confetti"></div>
+          <p class="sub">The winner${winners.length > 1 ? 's are' : ' is'}…</p>
+          <h1 class="winner pop" style="color:${winners[0].color}">${winners.map((w) => esc(w.name)).join(' &amp; ')}</h1>
+          ${leaderboard('FINAL SCORES', true)}</div>`;
+      }
+      default:
+        return '';
+    }
+  }
+
+  function leaderboard(title, compact) {
+    const list = G.standings(state.teams);
+    const max = Math.max(1, ...list.map((t) => t.score));
+    return `<div class="board ${compact ? 'compact' : ''}">
+      <h1 class="title">${title}</h1>
+      ${list.map((t, i) => `
+        <div class="board-row slide" style="--tc:${t.color}; animation-delay:${(list.length - i) * 0.2}s">
+          <span class="rank">${i + 1}</span>
+          <span class="bname">${esc(t.name)}</span>
+          <span class="bar-track"><span class="bar-fill" style="width:${Math.max(2, (Math.max(0, t.score) / max) * 100)}%"></span></span>
+          <span class="bscore">${t.score}</span>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  function overlay() {
+    if (state && state.overlay === 'scores' && !['lobby', 'teams'].includes(state.phase)) {
+      overlayEl.innerHTML = `<div class="overlay-inner">${leaderboard('SCOREBOARD')}</div>`;
+      overlayEl.classList.add('show');
+    } else {
+      overlayEl.classList.remove('show');
+      overlayEl.innerHTML = '';
+    }
+  }
+
+  // ---- wheel ----
+  function drawWheel(angle) {
+    const cv = document.getElementById('wheel');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const wedges = state.wheel.wedges;
+    const n = wedges.length;
+    const R = 430, cx = 450, cy = 450;
+    ctx.clearRect(0, 0, 900, 900);
+    ctx.save();
+    ctx.translate(cx, cy);
+    // outer ring
+    ctx.beginPath(); ctx.arc(0, 0, R + 14, 0, Math.PI * 2); ctx.fillStyle = '#1b0b3f'; ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = '#ffd60a'; ctx.stroke();
+    ctx.rotate((angle * Math.PI) / 180);
+    const w = (Math.PI * 2) / n;
+    for (let i = 0; i < n; i++) {
+      // wedge i spans clockwise from the top
+      const a0 = -Math.PI / 2 + i * w, a1 = a0 + w;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a1); ctx.closePath();
+      ctx.fillStyle = W(wedges[i]).color; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = '#0b0420'; ctx.stroke();
+      ctx.save();
+      ctx.rotate(a0 + w / 2);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = wedges[i] === 'jackpot' || wedges[i] === 'fastest' ? '#1a0d00' : '#fff';
+      ctx.font = '900 44px "Bungee", "Arial Black", sans-serif';
+      ctx.fillText(W(wedges[i]).short, R - 28, 0);
+      ctx.restore();
+    }
+    // bulbs
+    for (let i = 0; i < n * 3; i++) {
+      const a = (i / (n * 3)) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 6, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? '#fff6c7' : '#ffd60a'; ctx.fill();
+    }
+    ctx.restore();
+    // hub
+    ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2);
+    const g = ctx.createRadialGradient(cx - 20, cy - 20, 10, cx, cy, 70);
+    g.addColorStop(0, '#fff'); g.addColorStop(1, '#ff2e93');
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#ffd60a'; ctx.stroke();
+    ctx.fillStyle = '#0b0420'; ctx.font = '900 34px "Bungee", "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('SPIN', cx, cy + 2);
+  }
+
+  function wheelFrame(t) {
+    if (!state || !['turn', 'spinning', 'round_intro'].includes(state.phase)) return;
+    const wheel = state.wheel;
+    let angle;
+    if (state.phase === 'round_intro') angle = (t / 40) % 360; // slow showcase spin
+    else angle = G.wheelAngle(wheel, net.now());
+    drawWheel(angle);
+
+    if (state.phase === 'spinning' && wheel.startedAt) {
+      const idx = G.wedgeUnderPointer(angle, wheel.wedges.length);
+      if (lastWedgeIdx !== null && idx !== lastWedgeIdx) S.tick();
+      lastWedgeIdx = idx;
+      const key = `${wheel.spinId}|${wheel.stopAt}`;
+      if (G.wheelLanded(wheel, net.now()) && landedKey !== key) {
+        landedKey = key;
+        showWheelResult(true);
+      }
+    }
+  }
+
+  function showWheelResult(withSound) {
+    const el = document.getElementById('wheel-result');
+    if (!el || !state.current) return;
+    const k = state.current.modifier;
+    el.innerHTML = `<div class="wheel-result pop" style="--wc:${W(k).color}"><b>${W(k).label}</b><p>${esc(W(k).desc)}</p>${k === 'jackpot' ? `<div class="pot-big">${state.jackpot}</div>` : ''}</div>`;
+    const hint = document.getElementById('wheel-hint');
+    if (hint) hint.innerHTML = 'Now choose your category…';
+    if (withSound) {
+      if (k === 'jackpot') S.jackpot();
+      else if (k === 'wronglose') S.danger();
+      else S.bigReveal();
+      document.body.classList.add('flash');
+      setTimeout(() => document.body.classList.remove('flash'), 600);
+    }
+  }
+
+  // ---- timers ----
+  function timers() {
+    if (!state) return;
+    if (state.phase === 'question' && state.timer) {
+      const t = state.timer;
+      const rem = t.pausedRemaining != null ? t.pausedRemaining : Math.max(0, t.endsAt - net.now());
+      const sec = Math.ceil(rem / 1000);
+      const num = document.getElementById('timer-num');
+      const prog = document.getElementById('timer-prog');
+      const ring = document.getElementById('timer');
+      if (num) num.textContent = sec;
+      if (prog) {
+        const C = 2 * Math.PI * 54;
+        prog.style.strokeDasharray = C;
+        prog.style.strokeDashoffset = C * (1 - rem / t.total);
+      }
+      if (ring) ring.classList.toggle('urgent', sec <= 5 && sec > 0);
+      if (ring) ring.classList.toggle('paused', t.pausedRemaining != null);
+      const bu = document.getElementById('boards-up');
+      if (bu) bu.classList.toggle('show', rem <= 0);
+      if (sec !== lastBeepSecond) {
+        if (lastBeepSecond !== null && sec <= 5 && sec > 0 && t.pausedRemaining == null) S.beep();
+        if (lastBeepSecond !== null && lastBeepSecond > 0 && sec === 0) S.buzzer();
+        lastBeepSecond = sec;
+      }
+    }
+    if (state.phase === 'faceoff') {
+      const rem = Math.max(0, state.faceoff.endsAt - net.now());
+      const sec = Math.ceil(rem / 1000);
+      const el = document.getElementById('fo-clock');
+      if (el) {
+        el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        el.classList.toggle('urgent', sec <= 10);
+      }
+      if (sec !== lastFoSecond) {
+        if (lastFoSecond !== null && sec <= 10 && sec > 0) S.tick();
+        if (lastFoSecond !== null && lastFoSecond > 0 && sec === 0) S.buzzer();
+        lastFoSecond = sec;
+      }
+    }
+  }
+
+  function loop(t) {
+    wheelFrame(t);
+    timers();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---- confetti ----
+  function confetti() {
+    const box = document.getElementById('confetti');
+    if (!box) return;
+    const colors = ['#ff2e93', '#00e5ff', '#ffd60a', '#2ee59d', '#9b5de5', '#fb5607'];
+    let html = '';
+    for (let i = 0; i < 160; i++) {
+      html += `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * 3}s;animation-duration:${3 + Math.random() * 3}s;transform:rotate(${Math.random() * 360}deg)"></i>`;
+    }
+    box.innerHTML = html;
+  }
+
+  // ---- render + sound cues on state changes ----
+  function keyFor(s) {
+    // re-render the screen only when something visible changed
+    const copy = { ...s };
+    delete copy.version;
+    if (copy.timer) copy.timer = { ...copy.timer, endsAt: 0, pausedRemaining: copy.timer.pausedRemaining == null ? null : 1 };
+    if (copy.current) copy.current = { ...copy.current, results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null };
+    copy.overlay = null;
+    return JSON.stringify(copy);
+  }
+
+  function apply(next) {
+    prev = state;
+    state = next;
+    if (!state) { screenEl.innerHTML = view.call(null) || ''; return; }
+    const key = keyFor(state);
+    if (key !== renderedKey) {
+      renderedKey = key;
+      screenEl.className = 'phase-' + state.phase;
+      screenEl.innerHTML = view();
+      if (state.phase === 'final') confetti();
+      if (state.phase === 'spinning' && G.wheelLanded(state.wheel, net.now())) {
+        landedKey = `${state.wheel.spinId}|${state.wheel.stopAt}`;
+        showWheelResult(false);
+      }
+    }
+    overlay();
+    cues(prev, state);
+  }
+
+  function cues(a, b) {
+    if (!a) return;
+    if (a.phase !== b.phase) {
+      switch (b.phase) {
+        case 'teams': S.whoosh(); break;
+        case 'round_intro': S.fanfare(); break;
+        case 'categories': S.whoosh(); break;
+        case 'question': S.reveal(); lastBeepSecond = null; break;
+        case 'reveal': S.drumroll(0.5); setTimeout(() => (b.current.jackpotPaid ? S.jackpot() : S.correct()), 600); break;
+        case 'scoreboard': S.fanfare(); break;
+        case 'faceoff_intro': S.bigReveal(); break;
+        case 'faceoff': S.reveal(); lastFoSecond = null; break;
+        case 'faceoff_end': if (b.faceoff.award && b.faceoff.award.winners.length) setTimeout(S.jackpot, 400); break;
+        case 'tiebreak': S.danger(); break;
+        case 'final': S.drumroll(1.5); setTimeout(S.fanfare, 1500); break;
+      }
+    }
+    if (b.phase === 'spinning' && a.phase === 'spinning' && !a.wheel.stopAt && b.wheel.stopAt) { /* slowing */ }
+    if (b.phase === 'spinning' && (a.phase !== 'spinning' || a.wheel.spinId !== b.wheel.spinId)) { S.whoosh(); lastWedgeIdx = null; }
+    if (b.phase === 'faceoff' && a.phase === 'faceoff') {
+      if ((b.faceoff.last && b.faceoff.last.at) !== (a.faceoff.last && a.faceoff.last.at)) {
+        if (b.faceoff.last.teamId) S.correct(); else S.whoosh();
+      }
+      if (b.faceoff.locked.length > a.faceoff.locked.length) S.wrong();
+    }
+    if (b.phase === 'tiebreak' && a.phase === 'tiebreak' && b.tiebreak.showAnswer && !a.tiebreak.showAnswer) S.reveal();
+    if (a.overlay !== b.overlay && b.overlay) S.whoosh();
+  }
+
+  // ---- connection ----
+  const net = new Net({
+    role: 'tv',
+    onWelcome(msg) { if (msg.state) apply(msg.state); else idle(); },
+    onState(s) { apply(s); },
+    onFx(name) { if (S[name]) S[name](); },
+    onStatus(s) {
+      statusEl.className = 'status ' + s;
+      statusEl.textContent = s === 'connected' ? '' : s === 'connecting' ? 'Connecting…' : 'Reconnecting…';
+    },
+  });
+
+  function idle() {
+    if (state) return;
+    screenEl.className = 'phase-lobby';
+    screenEl.innerHTML = `<div class="center col">
+      <div class="logo"><span class="l1">SPIN</span><span class="l2">&amp;</span><span class="l3">WIN</span><span class="l4">TRIVIA</span></div>
+      <p class="sub pulse">Waiting for the host…</p></div>`;
+  }
+  idle();
+})();

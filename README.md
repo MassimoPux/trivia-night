@@ -1,0 +1,22 @@
+# Spin & Win Trivia
+
+A companion app for a live trivia night. The TV shows the game; the host runs everything from their phone. Teams answer on whiteboards.
+
+- **TV screen:** `/tv` — open on the computer connected to the TV, click once (turns on sound and full screen).
+- **Host remote:** `/host` — open on your phone.
+
+## How it works
+- `server.js` serves the pages and relays game state over WebSockets.
+- The host phone runs the game logic (`public/js/host.js`) and keeps a saved copy, so if the server restarts the game carries on.
+- Rules (wheel wedges, scoring, heat, jackpot) live in `public/js/game.js`.
+- Questions live in `questions.csv` with columns `type,category,question,answer`. `type` is `main`, `faceoff` or `tiebreak`.
+
+## Optional
+Set a `HOST_PIN` environment variable on Render to require a PIN to open the host remote.
+
+## Run locally
+```
+npm install
+npm start
+```
+Then open http://localhost:3000.
