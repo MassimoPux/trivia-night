@@ -214,3 +214,17 @@ body.flash #stage::after { content: ""; position: absolute; inset: 0; background
 #start h1 { font-family: var(--display); font-weight: 400; font-size: 8vw; margin: 0; color: var(--gold); text-shadow: .5vw .5vw 0 var(--red), 1vw 1vw 0 var(--brown); }
 #start p { font-size: 3vw; color: var(--text); }
 #start small { font-size: 1.6vw; color: var(--muted); }
+
+/* Name That Song */
+.qtext.song { flex-direction: column; gap: 26px; }
+.eq { display: flex; align-items: flex-end; gap: 14px; height: 150px; }
+.eq i { width: 30px; height: 20%; border-radius: 15px; background: var(--cyan); transition: height .3s; }
+.eq.on i { animation: eqb .9s ease-in-out infinite alternate; }
+.eq i:nth-child(odd) { background: var(--pink); }
+.eq i:nth-child(3n) { background: var(--red); }
+.eq.on i:nth-child(2) { animation-delay: -.3s; } .eq.on i:nth-child(3) { animation-delay: -.6s; }
+.eq.on i:nth-child(4) { animation-delay: -.15s; } .eq.on i:nth-child(5) { animation-delay: -.75s; }
+.eq.on i:nth-child(6) { animation-delay: -.45s; } .eq.on i:nth-child(7) { animation-delay: -.2s; }
+.eq.on i:nth-child(8) { animation-delay: -.5s; } .eq.on i:nth-child(9) { animation-delay: -.35s; }
+@keyframes eqb { from { height: 15%; } to { height: 100%; } }
+.clip-note { font-size: 46px; font-weight: 700; opacity: .8; }

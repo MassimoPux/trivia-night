@@ -16,6 +16,8 @@
   let lastBeepSecond = null;
   let lastFoSecond = null;
   let renderedKey = '';
+  let clipAudio = null;
+  let playedClipKey = null;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const W = (k) => G.WEDGES[k] || { label: k, short: k, color: '#555', desc: '' };
@@ -131,7 +133,7 @@
             <div class="mod-chip" style="--wc:${W(m).color}">${W(m).label}</div>
             <div class="qval">${m === 'jackpot' ? `JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
           </div>
-          <div class="qtext">${esc(q.question.question)}</div>
+          ${q.question.audio ? `<div class="qtext song"><div>${esc(q.question.question)}</div><div class="eq" id="eq">${'<i></i>'.repeat(9)}</div><div class="clip-note" id="clip-note"></div></div>` : `<div class="qtext">${esc(q.question.question)}</div>`}
           <div class="qfoot">
             <div class="mod-desc" style="--wc:${W(m).color}">${esc(W(m).desc)}${m === 'underdog' ? ` <b>(${q.underdogIds.map((id) => esc(teamById(id).name)).join(', ')})</b>` : ''}</div>
             <div class="timer-ring" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="prog" id="timer-prog"/></svg><span id="timer-num"></span></div>
@@ -328,12 +330,13 @@
     if (!state) return;
     if (state.phase === 'question' && state.timer) {
       const t = state.timer;
-      const rem = t.pausedRemaining != null ? t.pausedRemaining : Math.max(0, t.endsAt - net.now());
+      const rem = Math.min(t.total, t.pausedRemaining != null ? t.pausedRemaining : Math.max(0, t.endsAt - net.now()));
+      clipUi();
       const sec = Math.ceil(rem / 1000);
       const num = document.getElementById('timer-num');
       const prog = document.getElementById('timer-prog');
       const ring = document.getElementById('timer');
-      if (num) num.textContent = sec;
+      if (num) num.textContent = t.waitingClip ? '♪' : sec;
       if (prog) {
         const C = 2 * Math.PI * 54;
         prog.style.strokeDasharray = C;
@@ -384,13 +387,46 @@
     box.innerHTML = html;
   }
 
+  // ---- Name That Song clips ----
+  function clipUi() {
+    const q = state.current && state.current.question;
+    const eq = document.getElementById('eq');
+    const note = document.getElementById('clip-note');
+    if (!q || !q.audio || !eq) return;
+    const playing = !!(clipAudio && !clipAudio.paused && !clipAudio.ended);
+    eq.classList.toggle('on', playing);
+    const txt = !state.current.clip ? 'Get ready to listen…' : playing ? 'Listen!' : 'Write your answer!';
+    if (note && note.textContent !== txt) note.textContent = txt;
+  }
+  function playClip() {
+    const s = state;
+    const c = s && s.phase === 'question' && s.current;
+    if (!c || !c.clip || !c.question.audio) { if (clipAudio && s && s.phase !== 'question') { clipAudio.pause(); } return; }
+    const key = `${c.question.id}|${c.clip.playId}`;
+    if (key === playedClipKey) return;
+    playedClipKey = key;
+    const late = (net.now() - c.clip.startedAt) / 1000;
+    if (late > c.question.duration) return; // joined after it finished
+    if (clipAudio) clipAudio.pause();
+    clipAudio = new Audio('/audio/' + encodeURIComponent(c.question.audio));
+    clipAudio.preload = 'auto';
+    const go = () => {
+      const off = (net.now() - c.clip.startedAt) / 1000;
+      if (off >= c.question.duration) return;
+      if (off > 0.05) { try { clipAudio.currentTime = off; } catch (e) {} clipAudio.play().catch(() => {}); }
+      else setTimeout(() => clipAudio.play().catch(() => {}), Math.max(0, -off * 1000));
+    };
+    if (clipAudio.readyState >= 1) go(); else clipAudio.addEventListener('loadedmetadata', go, { once: true });
+    clipAudio.load();
+  }
+
   // ---- render + sound cues on state changes ----
   function keyFor(s) {
     // re-render the screen only when something visible changed
     const copy = { ...s };
     delete copy.version;
     if (copy.timer) copy.timer = { ...copy.timer, endsAt: 0, pausedRemaining: copy.timer.pausedRemaining == null ? null : 1 };
-    if (copy.current) copy.current = { ...copy.current, results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null };
+    if (copy.current) copy.current = { ...copy.current, results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null, clip: null };
     copy.overlay = null;
     return JSON.stringify(copy);
   }
@@ -412,6 +448,7 @@
     }
     overlay();
     cues(prev, state);
+    playClip();
   }
 
   function cues(a, b) {

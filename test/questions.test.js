@@ -24,3 +24,16 @@ test('reads difficulty', () => {
   assert.equal(qs[0].difficulty, 'Hard');
   assert.equal(qs[1].difficulty, '');
 });
+
+test('reads song clips and skips ones without an answer yet', () => {
+  const csv = 'type,category,question,answer,difficulty,audio,duration\n'
+    + 'main,Name That Song,What is the name of this song?,Song A,Easy,song-01.mp3,4.36\n'
+    + 'main,Name That Song,What is the name of this song?,,Medium,song-02.mp3,11.36\n'
+    + 'main,Name That Song,What is the name of this song?,Bad,Medium,../x.mp3,3\n'
+    + 'main,G,Q1,A,,,\n';
+  const qs = parseQuestionsCsv(csv);
+  assert.equal(qs.length, 2);
+  assert.equal(qs[0].audio, 'song-01.mp3');
+  assert.equal(qs[0].duration, 4.36);
+  assert.equal(qs[1].audio, undefined);
+});

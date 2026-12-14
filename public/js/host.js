@@ -116,7 +116,15 @@
     if (!list.length) return null;
     if (type === 'main') list = G.rankByLevel(list, roundLevels());
     const q = list[Math.floor(Math.random() * list.length)];
-    return { id: q.id, question: q.question, answer: q.answer, category: q.category, difficulty: q.difficulty || '', reused: !fresh.length };
+    const out = { id: q.id, question: q.question, answer: q.answer, category: q.category, difficulty: q.difficulty || '', reused: !fresh.length };
+    if (q.audio) Object.assign(out, { audio: q.audio, duration: q.duration });
+    return out;
+  }
+  // a song clip's timer waits until the host first plays the clip
+  function newTimer(s, q) {
+    const total = s.settings.answerSeconds * 1000;
+    if (q && q.audio) return { endsAt: null, pausedRemaining: total, total, waitingClip: true };
+    return { endsAt: now() + total, pausedRemaining: null, total };
   }
   function markUsed(id) {
     if (!id) return;
@@ -224,8 +232,9 @@
           firstTeamId: null,
           underdogIds: G.lastPlaceIds(s.teams),
           jackpotAtStart: s.jackpot,
+          clip: null,
         });
-        s.timer = { endsAt: now() + s.settings.answerSeconds * 1000, pausedRemaining: null, total: s.settings.answerSeconds * 1000 };
+        s.timer = newTimer(s, q);
         s.phase = 'question';
       });
     },
@@ -235,12 +244,27 @@
       markUsed(state.current.question.id);
       act((s) => {
         s.current.question = q;
-        s.timer = { endsAt: now() + s.settings.answerSeconds * 1000, pausedRemaining: null, total: s.settings.answerSeconds * 1000 };
+        s.current.clip = null;
+        s.timer = newTimer(s, q);
       });
+    },
+    playClip() {
+      const q = state.current && state.current.question;
+      if (!q || !q.audio) return;
+      act((s) => {
+        const t = now();
+        const prevId = (s.current.clip && s.current.clip.playId) || 0;
+        s.current.clip = { playId: prevId + 1, startedAt: t + 400 };
+        // first play: the answer timer starts when the clip ends; replays leave it alone
+        if (s.timer && s.timer.waitingClip) {
+          s.timer = { endsAt: t + 400 + q.duration * 1000 + s.timer.total, pausedRemaining: null, total: s.timer.total };
+        }
+      }, { undoable: false });
     },
     pauseTimer() {
       act((s) => {
         const t = s.timer;
+        if (t.waitingClip) return;
         if (t.pausedRemaining != null) { t.endsAt = now() + t.pausedRemaining; t.pausedRemaining = null; }
         else t.pausedRemaining = Math.max(0, t.endsAt - now());
       }, { undoable: false });
@@ -254,7 +278,7 @@
       }, { undoable: false });
     },
     endTimer() {
-      act((s) => { s.timer.endsAt = now(); s.timer.pausedRemaining = null; }, { undoable: false });
+      act((s) => { s.timer.endsAt = now(); s.timer.pausedRemaining = null; s.timer.waitingClip = false; }, { undoable: false });
     },
     mark(teamId, val) {
       act((s) => {
@@ -431,7 +455,8 @@
   // ---- rendering ----
   const W = (k) => G.WEDGES[k] || { label: k, color: '#555' };
   const fmt = (n) => (n > 0 ? '+' : '') + n;
-  const remaining = (t) => (t ? (t.pausedRemaining != null ? t.pausedRemaining : Math.max(0, t.endsAt - now())) : 0);
+  // capped at the full time, so the count holds at 45 while a clip plays
+  const remaining = (t) => (t ? Math.min(t.total, t.pausedRemaining != null ? t.pausedRemaining : Math.max(0, t.endsAt - now())) : 0);
 
   function header() {
     const s = state;
@@ -590,11 +615,13 @@
         return `
           <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `Pot ${s.jackpot}` : `${c.value} pts`}</span></div>
           <div class="qbox">${esc(c.question.question)}</div>
+          ${c.question.audio ? `<button class="primary big" data-a="playClip">${c.clip ? '↻ Play clip again' : '▶ Play clip on TV'}</button>
+          <p class="muted" data-clip-status>${clipStatus(s)}</p>` : ''}
           <div class="abox">Answer: <b>${esc(c.question.answer)}</b></div>
           ${c.question.reused ? '<p class="warn">All questions in this category have been used; this is a repeat.</p>' : ''}
           <div class="timer-row">
             <span class="timer" data-timer>${Math.ceil(remaining(s.timer) / 1000)}</span>
-            <button data-a="pause">${s.timer.pausedRemaining != null ? '▶ Resume' : '⏸ Pause'}</button>
+            ${s.timer.waitingClip ? '' : `<button data-a="pause">${s.timer.pausedRemaining != null ? '▶ Resume' : '⏸ Pause'}</button>`}
             <button data-a="addTime">+15s</button>
             <button data-a="endTimer">Boards up!</button>
           </div>
@@ -681,12 +708,23 @@
     window.scrollTo(0, scrollY);
   }
 
+  function clipStatus(s) {
+    const c = s.current, q = c && c.question;
+    if (!q || !q.audio) return '';
+    if (!c.clip) return `Clip is ${Math.round(q.duration)}s. Tap Play when everyone is ready; the timer starts when it ends.`;
+    const left = c.clip.startedAt + q.duration * 1000 - now();
+    if (left > 0) return `Clip playing… ${Math.ceil(left / 1000)}s`;
+    return 'Clip finished. You can play it again; the timer keeps running.';
+  }
+
   // live-updating bits without a full re-render
   function tick() {
     const s = state;
     if (s.phase === 'question' && s.timer) {
       const el = document.querySelector('[data-timer]');
       if (el) el.textContent = Math.ceil(remaining(s.timer) / 1000);
+      const cs = document.querySelector('[data-clip-status]');
+      if (cs) { const txt = clipStatus(s); if (cs.textContent !== txt) cs.textContent = txt; }
     }
     if (s.phase === 'spinning' && s.wheel.stopAt) {
       const btn = document.querySelector('[data-needs-landed]');
@@ -729,6 +767,7 @@
       case 'choose': A.chooseCategory(b.dataset.cat); break;
       case 'swap': A.swapQuestion(); break;
       case 'pause': A.pauseTimer(); break;
+      case 'playClip': A.playClip(); break;
       case 'addTime': A.addTime(); break;
       case 'endTimer': A.endTimer(); break;
       case 'mark': A.mark(id, b.dataset.v === '1'); break;

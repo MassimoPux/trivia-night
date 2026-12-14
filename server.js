@@ -14,7 +14,7 @@ const { parseQuestionsCsv } = require('./lib/questions');
 const PORT = process.env.PORT || 3000;
 const HOST_PIN = (process.env.HOST_PIN || '').trim();
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const QUESTIONS_FILE = path.join(__dirname, 'questions.csv');
+const QUESTIONS_FILE = process.env.QUESTIONS_FILE || path.join(__dirname, 'questions.csv');
 
 let gameState = null; // latest state sent by the host
 let questions = loadQuestions();
@@ -39,6 +39,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg',
 };
 
 const ROUTES = { '/': 'index.html', '/tv': 'tv.html', '/host': 'host.html' };
@@ -63,10 +64,25 @@ const server = http.createServer((req, res) => {
       res.writeHead(404, { 'Content-Type': 'text/plain' });
       return res.end('Not found');
     }
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
-    });
+      'Accept-Ranges': 'bytes',
+    };
+    // byte ranges let the TV jump into a song clip that started a moment ago
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m && (m[1] || m[2])) {
+      let start = m[1] ? parseInt(m[1], 10) : data.length - parseInt(m[2], 10);
+      let end = m[1] && m[2] ? parseInt(m[2], 10) : data.length - 1;
+      start = Math.max(0, start); end = Math.min(end, data.length - 1);
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${data.length}` });
+        return res.end();
+      }
+      res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${data.length}`, 'Content-Length': end - start + 1 });
+      return res.end(data.subarray(start, end + 1));
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': data.length });
     res.end(data);
   });
 });
