@@ -98,16 +98,25 @@
   function categories() {
     return [...new Set(mainQs().map((q) => q.category))];
   }
+  function roundLevels() {
+    return G.levelsForRound(state.round, state.settings.rounds);
+  }
   function unusedIn(cat) {
     return mainQs().filter((q) => q.category === cat && !used.has(q.id));
+  }
+  // categories that still have an unused question at this round's level
+  function freshAtLevel(cat) {
+    const lv = roundLevels();
+    return unusedIn(cat).filter((q) => lv.includes(q.difficulty || 'Medium')).length;
   }
   function pickQuestion(type, cat, exceptId) {
     const pool = questions.filter((q) => q.type === type && (!cat || q.category === cat) && q.id !== exceptId);
     const fresh = pool.filter((q) => !used.has(q.id));
-    const list = fresh.length ? fresh : pool;
+    let list = fresh.length ? fresh : pool;
     if (!list.length) return null;
+    if (type === 'main') list = G.rankByLevel(list, roundLevels());
     const q = list[Math.floor(Math.random() * list.length)];
-    return { id: q.id, question: q.question, answer: q.answer, category: q.category, reused: !fresh.length };
+    return { id: q.id, question: q.question, answer: q.answer, category: q.category, difficulty: q.difficulty || '', reused: !fresh.length };
   }
   function markUsed(id) {
     if (!id) return;
@@ -191,8 +200,9 @@
       act((s) => {
         if (s.current.modifier !== 'jackpot') s.jackpot += s.settings.jackpotGrowth;
         const cats = categories();
+        const atLevel = cats.filter((c) => freshAtLevel(c));
         const withFresh = cats.filter((c) => unusedIn(c).length);
-        const pool = withFresh.length >= 3 ? withFresh : cats;
+        const pool = atLevel.length >= 3 ? atLevel : withFresh.length >= 3 ? withFresh : cats;
         s.offered = G.shuffle(pool).slice(0, 3);
         s.phase = 'categories';
       });
@@ -544,7 +554,7 @@
       case 'round_intro':
         return `
           <h2>Round ${s.round}</h2>
-          <p class="muted">The TV is showing this round's wheel.</p>
+          <p class="muted">The TV is showing this round's wheel. Questions this round: <b>${roundLevels().join(' & ')}</b>.</p>
           <div class="wedge-list">${Object.entries(countWedges(s.wheel.wedges)).map(([k, n]) => `<span style="--wc:${W(k).color}">${W(k).label} ×${n}</span>`).join('')}</div>
           <button class="primary big" data-a="toTurn">Start round ${s.round}</button>`;
       case 'turn':
@@ -578,7 +588,7 @@
       case 'question': {
         const c = s.current;
         return `
-          <div class="qmeta"><span>${esc(c.category)}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `Pot ${s.jackpot}` : `${c.value} pts`}</span></div>
+          <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `Pot ${s.jackpot}` : `${c.value} pts`}</span></div>
           <div class="qbox">${esc(c.question.question)}</div>
           <div class="abox">Answer: <b>${esc(c.question.answer)}</b></div>
           ${c.question.reused ? '<p class="warn">All questions in this category have been used; this is a repeat.</p>' : ''}

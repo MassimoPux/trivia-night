@@ -18,3 +18,9 @@ test('bundled questions.csv loads', () => {
   assert.ok(main.length > 0, 'needs main questions');
   assert.ok(qs.filter((q) => q.type === 'faceoff').length > 0, 'needs face-off questions');
 });
+
+test('reads difficulty', () => {
+  const qs = parseQuestionsCsv('type,category,question,answer,difficulty\nmain,G,Q1,A,Hard\nmain,G,Q2,A,\n');
+  assert.equal(qs[0].difficulty, 'Hard');
+  assert.equal(qs[1].difficulty, '');
+});

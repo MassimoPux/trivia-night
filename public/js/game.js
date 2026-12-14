@@ -78,6 +78,26 @@
     return teams;
   }
 
+  // Which difficulty levels a round prefers: early rounds easier, later rounds harder.
+  // With 4 rounds: 1 = Easy+Medium, 2 = Medium, 3 and 4 = Medium+Hard.
+  function levelsForRound(round, rounds) {
+    if (!rounds || rounds <= 1) return ['Easy', 'Medium', 'Hard'];
+    const f = (round - 1) / (rounds - 1);
+    if (f < 0.2) return ['Easy', 'Medium'];
+    if (f < 0.5) return ['Medium'];
+    return ['Medium', 'Hard'];
+  }
+
+  // Order a list of questions by how well they suit the round: preferred level first,
+  // then the nearest other level. Questions without a level count as Medium.
+  function rankByLevel(list, levels) {
+    const val = { Easy: 0, Medium: 1, Hard: 2 };
+    const want = levels.map((l) => val[l]);
+    const dist = (q) => Math.min(...want.map((w) => Math.abs(w - (val[q.difficulty] ?? 1))));
+    const best = Math.min(...list.map(dist));
+    return list.filter((q) => dist(q) === best);
+  }
+
   function heatBonus(level, settings) {
     return Math.min(level || 0, settings.heatMaxLevel) * settings.heatStep;
   }
@@ -182,7 +202,7 @@
 
   return {
     WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, TEAM_COLORS, TEAM_NAMES,
-    shuffle, buildWheel, randomTeams, heatBonus, roundUpTo5, lastPlaceIds,
+    shuffle, buildWheel, randomTeams, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
     scoreQuestion, faceoffJackpot, standings,
     SPIN_SPEED, STOP_DURATION, wheelAngle, wheelFinalAngle, wedgeUnderPointer, wheelLanded,
   };

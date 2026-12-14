@@ -66,3 +66,19 @@ test('wheel lands on the chosen wedge', () => {
     assert.ok(mid > G.wheelAngle(wheel, wheel.stopAt));
   }
 });
+
+test('rounds get harder', () => {
+  assert.deepEqual(G.levelsForRound(1, 4), ['Easy', 'Medium']);
+  assert.deepEqual(G.levelsForRound(2, 4), ['Medium']);
+  assert.deepEqual(G.levelsForRound(3, 4), ['Medium', 'Hard']);
+  assert.deepEqual(G.levelsForRound(4, 4), ['Medium', 'Hard']);
+  assert.deepEqual(G.levelsForRound(1, 1), ['Easy', 'Medium', 'Hard']);
+});
+
+test('rankByLevel prefers the round level, then the nearest', () => {
+  const qs = [{ id: 'e', difficulty: 'Easy' }, { id: 'm', difficulty: 'Medium' }, { id: 'h', difficulty: 'Hard' }];
+  assert.deepEqual(G.rankByLevel(qs, ['Medium', 'Hard']).map((q) => q.id), ['m', 'h']);
+  assert.deepEqual(G.rankByLevel([qs[0]], ['Medium', 'Hard']).map((q) => q.id), ['e']);
+  assert.deepEqual(G.rankByLevel([qs[0], qs[2]], ['Medium']).map((q) => q.id), ['e', 'h']);
+  assert.deepEqual(G.rankByLevel([{ id: 'x' }, qs[2]], ['Easy', 'Medium']).map((q) => q.id), ['x']);
+});
