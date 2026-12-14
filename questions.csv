@@ -18,6 +18,14 @@ general-knowledge-24,main,General Knowledge,Which gemstone is the traditional gi
 general-knowledge-27,main,General Knowledge,How many dots are there in total on a standard six-sided die?,21,Hard
 general-knowledge-30,main,General Knowledge,Which famous painter cut off part of his own ear?,Vincent van Gogh,Hard
 general-knowledge-32,main,General Knowledge,"Counting overseas territories, which country has the most time zones?",France,Hard
+general-knowledge-33,main,General Knowledge,How many colours are in a rainbow?,7,Easy
+general-knowledge-34,main,General Knowledge,In which city is the Statue of Liberty?,New York,Easy
+general-knowledge-35,main,General Knowledge,What is the nickname of the great bell in London's Elizabeth Tower?,Big Ben,Easy
+general-knowledge-36,main,General Knowledge,Which is the only number whose English name has as many letters as its value?,Four,Medium
+general-knowledge-37,main,General Knowledge,In which city is the Little Mermaid statue?,Copenhagen,Medium
+general-knowledge-38,main,General Knowledge,How many pieces does each player start with in chess?,16,Medium
+general-knowledge-39,main,General Knowledge,What colour are the stars on the European Union flag?,Gold (yellow),Hard
+general-knowledge-40,main,General Knowledge,Which swimsuit is named after a Pacific atoll used for nuclear tests?,The bikini,Hard
 geography-01,main,Geography,What is the capital of Canada?,Ottawa,Easy
 geography-02,main,Geography,What is the longest river in Africa?,The Nile,Easy
 geography-03,main,Geography,What is the largest country in the world by area?,Russia,Easy
@@ -63,6 +71,14 @@ history-35,main,History,Which British queen reigned for more than 63 years in th
 history-36,main,History,Who was the first emperor of Rome?,Augustus,Hard
 history-37,main,History,Which country invented the number system we use today?,India,Medium
 history-38,main,History,Tenochtitlan was the capital of which empire?,The Aztec Empire,Medium
+history-39,main,History,Which is the only ancient wonder of the world still standing?,The Great Pyramid of Giza,Easy
+history-40,main,History,Which nurse was known as the Lady with the Lamp?,Florence Nightingale,Easy
+history-41,main,History,Which part of Europe did the Vikings come from?,Scandinavia,Easy
+history-42,main,History,What was the ancient trade route between China and Europe called?,The Silk Road,Medium
+history-43,main,History,Which young diarist hid from the Nazis in Amsterdam?,Anne Frank,Medium
+history-44,main,History,Which empire did Genghis Khan found?,The Mongol Empire,Medium
+history-45,main,History,What was the capital of the Byzantine Empire?,Constantinople,Hard
+history-46,main,History,Which English queen never married and was called the Virgin Queen?,Elizabeth I,Hard
 science-nature-01,main,Science & Nature,What gas do plants absorb from the air?,Carbon dioxide,Easy
 science-nature-02,main,Science & Nature,Which planet is known as the Red Planet?,Mars,Easy
 science-nature-04,main,Science & Nature,What is the closest star to Earth?,The Sun,Easy
@@ -176,6 +192,12 @@ music-31,main,Music,"Which band sang ""Mr. Brightside""?",The Killers,Hard
 music-32,main,Music,"Which Australian singer had a hit with ""Chandelier""?",Sia,Hard
 music-33,main,Music,Which Italian composer wrote The Four Seasons?,Antonio Vivaldi,Hard
 music-34,main,Music,Which band released The Dark Side of the Moon?,Pink Floyd,Hard
+music-35,main,Music,Which boy band was Harry Styles in?,One Direction,Easy
+music-36,main,Music,"Which Australian singer sang ""Can't Get You Out of My Head""?",Kylie Minogue,Easy
+music-37,main,Music,"Which band sang ""Wonderwall""?",Oasis,Medium
+music-38,main,Music,Which rapper released the album DAMN.?,Kendrick Lamar,Medium
+music-39,main,Music,Which singer is nicknamed The Boss?,Bruce Springsteen,Hard
+music-40,main,Music,"Which Australian band had a hit with ""Need You Tonight""?",INXS,Hard
 food-drink-01,main,Food & Drink,What is the main ingredient in guacamole?,Avocado,Easy
 food-drink-02,main,Food & Drink,Which country does paella come from?,Spain,Easy
 food-drink-05,main,Food & Drink,Which country is famous for haggis?,Scotland,Easy
@@ -230,7 +252,6 @@ australia-34,main,Australia,"Which Australian band sang ""Down Under""?",Men at 
 australia-35,main,Australia,Which Australian Prime Minister disappeared while swimming in 1967?,Harold Holt,Hard
 australia-36,main,Australia,Which reality TV show follows the lifeguards of a famous Sydney beach?,Bondi Rescue,Easy
 australia-37,main,Australia,In which state is the Gold Coast?,Queensland,Easy
-australia-38,main,Australia,"What is a ""servo"" in Aussie slang?",A petrol station,Easy
 australia-39,main,Australia,Which New South Wales town is home to the Big Banana?,Coffs Harbour,Medium
 australia-40,main,Australia,Which Australian city will host the 2032 Olympic Games?,Brisbane,Medium
 australia-41,main,Australia,What colour is the top half of the Aboriginal flag?,Black,Medium
@@ -284,14 +305,17 @@ words-language-31,main,Words & Language,"What does ""FYI"" stand for?",For your 
 words-language-32,main,Words & Language,"What is the fear of small, enclosed spaces called?",Claustrophobia,Medium
 words-language-33,main,Words & Language,"What does the abbreviation ""e.g."" mean?",For example,Easy
 words-language-34,main,Words & Language,"What do you call words that are spelled the same but mean different things, like ""bat""?",Homonyms,Medium
-words-language-35,main,Words & Language,"What does ""LOL"" stand for?",Laugh out loud,Easy
-words-language-36,main,Words & Language,What do Aussies call a barbecue?,A barbie,Easy
 words-language-37,main,Words & Language,Which word is spelled wrong in every dictionary?,"""Wrong""",Easy
-words-language-38,main,Words & Language,"What does ""déjà vu"" literally mean in French?",Already seen,Medium
+words-language-38,main,Words & Language,"What does ""déjà vu"" literally mean in French?",Already seen,Hard
 words-language-39,main,Words & Language,"Which common six-letter English word has no A, E, I, O or U?",Rhythm,Medium
 words-language-40,main,Words & Language,"What does the Latin ""et cetera"" mean?",And the rest,Medium
 words-language-41,main,Words & Language,"What is the only common English word that ends in ""mt""?",Dreamt,Hard
 words-language-42,main,Words & Language,Which word gets shorter when you add two letters to it?,"""Short""",Hard
+words-language-43,main,Words & Language,Which word is the name of both a fruit and a colour?,Orange,Easy
+words-language-44,main,Words & Language,How many is a baker's dozen?,13,Medium
+words-language-45,main,Words & Language,What is the fear of heights called?,Acrophobia,Medium
+words-language-46,main,Words & Language,"What is the plural of ""moose""?",Moose,Hard
+words-language-47,main,Words & Language,What is the most commonly used word in English?,"""The""",Hard
 pop-culture-tech-01,main,Pop Culture & Tech,"What does the ""www"" in a web address stand for?",World Wide Web,Easy
 pop-culture-tech-04,main,Pop Culture & Tech,Who co-founded Microsoft with Paul Allen?,Bill Gates,Easy
 pop-culture-tech-06,main,Pop Culture & Tech,Which short-video app is owned by ByteDance?,TikTok,Easy
@@ -308,13 +332,18 @@ pop-culture-tech-29,main,Pop Culture & Tech,Which company made Minecraft before 
 pop-culture-tech-30,main,Pop Culture & Tech,"The word ""emoji"" comes from which language?",Japanese,Hard
 pop-culture-tech-32,main,Pop Culture & Tech,Which video game series features Master Chief?,Halo,Hard
 pop-culture-tech-33,main,Pop Culture & Tech,Which app has a ghost as its logo?,Snapchat,Easy
-pop-culture-tech-34,main,Pop Culture & Tech,"On social media, what does ""DM"" stand for?",Direct message,Easy
 pop-culture-tech-35,main,Pop Culture & Tech,Which company makes the Xbox?,Microsoft,Easy
 pop-culture-tech-36,main,Pop Culture & Tech,Which Taylor Swift tour became the highest-grossing tour of all time?,The Eras Tour,Medium
 pop-culture-tech-37,main,Pop Culture & Tech,"In Wordle, how many guesses do you get?",6,Medium
 pop-culture-tech-38,main,Pop Culture & Tech,What did Facebook rename its parent company to in 2021?,Meta,Medium
 pop-culture-tech-39,main,Pop Culture & Tech,"What does the ""G"" in 5G stand for?",Generation,Hard
 pop-culture-tech-40,main,Pop Culture & Tech,What was Pac-Man's original name in Japan?,Puck-Man,Hard
+pop-culture-tech-41,main,Pop Culture & Tech,Which game series stars Link and Princess Zelda?,The Legend of Zelda,Easy
+pop-culture-tech-42,main,Pop Culture & Tech,What type of Pokémon is Charmander?,Fire,Easy
+pop-culture-tech-43,main,Pop Culture & Tech,Which video game is set in the city of Los Santos?,Grand Theft Auto V,Medium
+pop-culture-tech-44,main,Pop Culture & Tech,What does NFT stand for?,Non-fungible token,Medium
+pop-culture-tech-45,main,Pop Culture & Tech,Which video game is the best-selling of all time?,Minecraft,Hard
+pop-culture-tech-46,main,Pop Culture & Tech,A CAPTCHA checks that you are what?,A human (not a bot),Hard
 mcu-02,main,MCU,Which actor played Tony Stark / Iron Man?,Robert Downey Jr.,Easy
 mcu-03,main,MCU,What is the name of Thor's hammer?,Mjolnir,Easy
 mcu-10,main,MCU,What is Black Widow's real name?,Natasha Romanoff,Easy
@@ -372,6 +401,7 @@ stranger-things-33,main,Stranger Things,Which Russian guard does Hopper befriend
 stranger-things-34,main,Stranger Things,What is Eleven's mother's name?,Terry Ives,Hard
 stranger-things-35,main,Stranger Things,"What number does Kali, Eleven's ""sister"", have?",008,Hard
 stranger-things-36,main,Stranger Things,What is conspiracy theorist Murray's surname?,Bauman,Hard
+stranger-things-39,main,Stranger Things,What is Max's surname?,Mayfield,Medium
 hunger-games-02,main,Hunger Games,Who wrote The Hunger Games books?,Suzanne Collins,Easy
 hunger-games-07,main,Hunger Games,What nickname does Katniss get because of her costume?,The Girl on Fire,Easy
 hunger-games-08,main,Hunger Games,What is the name of the country the story is set in?,Panem,Easy
@@ -402,6 +432,7 @@ hunger-games-41,main,Hunger Games,What is the ceremony where tributes are chosen
 hunger-games-42,main,Hunger Games,"Who says ""May the odds be ever in your favour"" at the District 12 reaping?",Effie Trinket,Easy
 hunger-games-43,main,Hunger Games,What is District 12's industry?,Coal mining,Easy
 hunger-games-44,main,Hunger Games,What is District 4's industry?,Fishing and seafood,Medium
+hunger-games-45,main,Hunger Games,Who commentates the Games alongside Caesar Flickerman?,Claudius Templesmith,Hard
 f1-01,main,F1,How many points does a Formula 1 race win earn?,25,Easy
 f1-02,main,F1,"Which F1 team is based in Maranello, Italy?",Ferrari,Easy
 f1-03,main,F1,Which British driver has won seven world titles?,Lewis Hamilton,Easy
@@ -426,6 +457,12 @@ f1-22,main,F1,"What is the curved safety bar over the cockpit, added in 2018, ca
 f1-23,main,F1,With which team did Michael Schumacher win his first two titles?,Benetton,Hard
 f1-24,main,F1,Which Italian circuit is called the Temple of Speed?,Monza,Hard
 f1-25,main,F1,What does a yellow flag tell drivers?,"Danger ahead: slow down, no overtaking",Hard
+f1-26,main,F1,Where do F1 cars stop to change tyres during a race?,The pit lane (the pits),Easy
+f1-27,main,F1,Which team does Lando Norris drive for?,McLaren,Easy
+f1-28,main,F1,What colour flag means the race has been stopped?,Red,Medium
+f1-29,main,F1,Which Netflix series brought lots of new fans to F1?,Drive to Survive,Medium
+f1-30,main,F1,What are Ferrari's passionate fans called?,The Tifosi,Hard
+f1-31,main,F1,Which country hosts the night race at Marina Bay?,Singapore,Hard
 italy-01,main,Italy,What is the capital of Italy?,Rome,Easy
 italy-02,main,Italy,Which Italian city has a famous leaning tower?,Pisa,Easy
 italy-03,main,Italy,Which Italian city is built on canals?,Venice,Easy
@@ -478,6 +515,14 @@ christmas-26,main,Christmas,"Which Christmas song was the first ever played in s
 christmas-30,main,Christmas,"In Home Alone 2, which city does Kevin end up in?",New York,Hard
 christmas-31,main,Christmas,Which Christmas song is the best-selling single of all time?,White Christmas (Bing Crosby),Hard
 christmas-33,main,Christmas,"In The Twelve Days of Christmas, what is given on the fifth day?",Five gold rings,Hard
+christmas-34,main,Christmas,What brings Frosty the Snowman to life?,A magic (old silk) hat,Easy
+christmas-35,main,Christmas,"In Jingle Bells, what kind of sleigh is it?",A one-horse open sleigh,Easy
+christmas-36,main,Christmas,"Which film has the line ""Keep the change, ya filthy animal""?",Home Alone,Easy
+christmas-37,main,Christmas,"In Home Alone, which city is the family flying to when they leave Kevin?",Paris,Medium
+christmas-38,main,Christmas,What colour are mistletoe berries?,White,Medium
+christmas-39,main,Christmas,In which country is eating KFC a popular Christmas tradition?,Japan,Medium
+christmas-40,main,Christmas,What is the name of the Grinch's dog?,Max,Hard
+christmas-41,main,Christmas,"In ""The Night Before Christmas"", which two reindeer are named last?",Donner and Blitzen,Hard
 face-off-01,faceoff,Face-off,What is 7 times 8?,56,
 face-off-02,faceoff,Face-off,What is the largest ocean on Earth?,Pacific,
 face-off-03,faceoff,Face-off,What is the capital of France?,Paris,
