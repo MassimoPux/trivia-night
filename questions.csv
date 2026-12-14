@@ -81,6 +81,7 @@ science-nature-22,main,Science & Nature,What is the most common gas in Earth's a
 science-nature-24,main,Science & Nature,What is the study of earthquakes called?,Seismology,Hard
 science-nature-26,main,Science & Nature,Which planet spins on its side?,Uranus,Hard
 science-nature-27,main,Science & Nature,Which metal is liquid at room temperature?,Mercury,Hard
+science-nature-28,main,Science & Nature,"Which organ in the human body uses the most energy, about 20% of it?",The brain,Hard
 sport-01,main,Sport,How many players does a soccer team have on the field?,11,Easy
 sport-03,main,Sport,How many rings are on the Olympic flag?,5,Easy
 sport-04,main,Sport,"In tennis, what is a score of zero called?",Love,Easy
@@ -128,7 +129,6 @@ movies-tv-37,main,Movies & TV,"Which TV comedy is set in Pawnee, Indiana?",Parks
 movies-tv-38,main,Movies & TV,On which fictional island is Jurassic Park built?,Isla Nublar,Hard
 movies-tv-40,main,Movies & TV,Which film won Best Picture at the 2024 Oscars?,Oppenheimer,Medium
 movies-tv-41,main,Movies & TV,Which actor has won the most Best Actor Oscars?,Daniel Day-Lewis,Hard
-movies-tv-42,main,Movies & TV,Who voices Buzz Lightyear in the original Toy Story?,Tim Allen,Hard
 movies-tv-43,main,Movies & TV,What is the name of the town in Back to the Future?,Hill Valley,Hard
 movies-tv-44,main,Movies & TV,What is the name of Jack Sparrow's ship?,The Black Pearl,Hard
 music-01,main,Music,Which instrument has 88 keys?,Piano,Easy
@@ -149,7 +149,6 @@ music-21,main,Music,Which Beatle was shot in New York in 1980?,John Lennon,Mediu
 music-22,main,Music,Which singer is nicknamed Queen Bey?,Beyoncé,Medium
 music-23,main,Music,"In music, what does the Italian word ""forte"" mean?",Loud,Hard
 music-26,main,Music,What was the name of David Bowie's red-haired alter ego?,Ziggy Stardust,Hard
-music-27,main,Music,Which singer's real name is Stefani Germanotta?,Lady Gaga,Hard
 music-28,main,Music,"Which band sang ""Mr. Brightside""?",The Killers,Hard
 music-29,main,Music,"Which Australian singer had a hit with ""Chandelier""?",Sia,Hard
 food-drink-01,main,Food & Drink,What is the main ingredient in guacamole?,Avocado,Easy
@@ -193,7 +192,6 @@ australia-23,main,Australia,What colour is the Australian $50 note?,Yellow,Mediu
 australia-24,main,Australia,What is Australia's longest river?,The Murray,Medium
 australia-27,main,Australia,In what year did the Sydney Harbour Bridge open?,1932,Hard
 australia-28,main,Australia,Which animal is on the Australian 20-cent coin?,Platypus,Hard
-australia-29,main,Australia,In which national park is Uluru?,Uluru-Kata Tjuta National Park,Hard
 australia-30,main,Australia,Which Australian capital city is closest to Bali?,Darwin,Hard
 australia-31,main,Australia,"Which Australian band sang ""Down Under""?",Men at Work,Hard
 animals-01,main,Animals,What is the fastest land animal?,Cheetah,Easy
@@ -216,8 +214,6 @@ animals-20,main,Animals,Which big cat has a spotted coat with rosettes and lives
 animals-21,main,Animals,Which continent has no native ants?,Antarctica,Hard
 animals-22,main,Animals,What is the largest species of bear?,Polar bear,Hard
 animals-24,main,Animals,What colour is a polar bear's skin?,Black,Hard
-animals-25,main,Animals,"Which animal has the longest pregnancy, at almost two years?",The elephant,Hard
-animals-26,main,Animals,What is a group of flamingos called?,A flamboyance,Hard
 words-language-02,main,Words & Language,"What do you call a word that reads the same backwards, like ""level""?",A palindrome,Easy
 words-language-04,main,Words & Language,What is a word with the opposite meaning of another word called?,An antonym,Easy
 words-language-05,main,Words & Language,What is a word with the same meaning as another word called?,A synonym,Easy
@@ -247,6 +243,7 @@ pop-culture-tech-26,main,Pop Culture & Tech,What is the online name of YouTuber 
 pop-culture-tech-28,main,Pop Culture & Tech,What was the title of the first video uploaded to YouTube?,Me at the zoo,Hard
 pop-culture-tech-29,main,Pop Culture & Tech,Which company made Minecraft before Microsoft bought it?,Mojang,Hard
 pop-culture-tech-30,main,Pop Culture & Tech,"The word ""emoji"" comes from which language?",Japanese,Hard
+pop-culture-tech-31,main,Pop Culture & Tech,Which video game series features Master Chief?,Halo,Hard
 mcu-02,main,MCU,Which actor played Tony Stark / Iron Man?,Robert Downey Jr.,Easy
 mcu-03,main,MCU,What is the name of Thor's hammer?,Mjolnir,Easy
 mcu-10,main,MCU,What is Black Widow's real name?,Natasha Romanoff,Easy
