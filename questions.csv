@@ -52,6 +52,14 @@ geography-28,main,Geography,Which two countries share the world's longest land b
 geography-33,main,Geography,Which major city sits on two continents?,Istanbul,Hard,,,
 geography-35,main,Geography,Which country has the longest coastline in the world?,Canada,Hard,,,
 geography-37,main,Geography,Which river flows through more countries than any other?,The Danube,Hard,,,
+geography-38,main,Geography,"What country is known as the ""Great White North?""",Canada,Hard,,,
+geography-39,main,Geography,"What country is known as the ""Emerald Isle?""",Ireland,Medium,,,
+geography-40,main,Geography,"What is the ""Pearl of the Indian Ocean?""",Sri Lanka,Hard,,,
+geography-41,main,Geography,"What country is known as the ""Land of the Rising Sun?""",Japan,Easy,,,
+geography-42,main,Geography,What country calls themselves Nippon?,Japan,Medium,,,
+geography-43,main,Geography,What country calls themselves Hellas?,Greece,Medium,,,
+geography-44,main,Geography,What country calls themselves Aotearoa?,New Zealand,Hard,,,
+geography-45,main,Geography,What country calls themselves Bhārat?,India,Hard,,,
 history-02,main,History,Who was the first President of the United States?,George Washington,Easy,,,
 history-03,main,History,In what year did World War II end?,1945,Easy,,,
 history-04,main,History,Who was the British Prime Minister for most of World War II?,Winston Churchill,Easy,,,
@@ -167,6 +175,8 @@ movies-tv-41,main,Movies & TV,Which actor has won the most Best Actor Oscars?,Da
 movies-tv-45,main,Movies & TV,Who voices Buzz Lightyear in the original Toy Story?,Tim Allen,Hard,,,
 movies-tv-46,main,Movies & TV,What is the name of the town in Back to the Future?,Hill Valley,Hard,,,
 movies-tv-47,main,Movies & TV,What is the name of Jack Sparrow's ship?,The Black Pearl,Hard,,,
+movies-tv-48,main,Movies & TV,What is the animal that represents House Lannister?,Lion,Medium,,,
+movies-tv-49,main,Movies & TV,What are the official household words of House Stark?,Winter Is Coming,Hard,,,
 music-01,main,Music,Which instrument has 88 keys?,Piano,Easy,,,
 music-02,main,Music,How many strings does a standard guitar have?,6,Easy,,,
 music-03,main,Music,Which band released the album Abbey Road?,The Beatles,Easy,,,
@@ -196,6 +206,8 @@ music-37,main,Music,"Which band sang ""Wonderwall""?",Oasis,Medium,,,
 music-38,main,Music,Which rapper released the album DAMN.?,Kendrick Lamar,Medium,,,
 music-39,main,Music,Which singer is nicknamed The Boss?,Bruce Springsteen,Hard,,,
 music-40,main,Music,"Which Australian band had a hit with ""Need You Tonight""?",INXS,Hard,,,
+music-41,main,Music,"What artist made the album ""Unorthodox Jukebox?""",Bruno Mars,Medium,,,
+music-42,main,Music,"What artist made the album ""My Beautiful Dark Twisted Fantasy?""",Kanye West,Hard,,,
 food-drink-01,main,Food & Drink,What is the main ingredient in guacamole?,Avocado,Easy,,,
 food-drink-02,main,Food & Drink,Which country does paella come from?,Spain,Easy,,,
 food-drink-05,main,Food & Drink,Which country is famous for haggis?,Scotland,Easy,,,
@@ -255,6 +267,7 @@ australia-40,main,Australia,Which Australian city will host the 2032 Olympic Gam
 australia-41,main,Australia,What colour is the top half of the Aboriginal flag?,Black,Medium,,,
 australia-42,main,Australia,Which is the largest Australian state by area?,Western Australia,Hard,,,
 australia-43,main,Australia,Which Australian capital is often called the most isolated big city in the world?,Perth,Hard,,,
+australia-44,main,Australia,"Who says ""That's not a knife... THAT's a knife.""",Crocodile Dundee,Medium,,,
 animals-01,main,Animals,What is the fastest land animal?,Cheetah,Easy,,,
 animals-03,main,Animals,What is a baby kangaroo called?,A joey,Easy,,,
 animals-04,main,Animals,What is the largest mammal in the world?,Blue whale,Easy,,,
@@ -286,6 +299,7 @@ animals-34,main,Animals,Which is the only mammal covered in scales?,The pangolin
 animals-35,main,Animals,What is a male duck called?,A drake,Medium,,,
 animals-36,main,Animals,How many eyes does a honey bee have?,5,Hard,,,
 animals-37,main,Animals,What colour is a hippo's sweat?,Red (or pinkish-red),Hard,,,
+animals-38,main,Animals,What's the name of the predatory koala used to prank foreigners?,Drop Bear,Medium,,,
 words-language-02,main,Words & Language,"What do you call a word that reads the same backwards, like ""level""?",A palindrome,Easy,,,
 words-language-04,main,Words & Language,What is a word with the opposite meaning of another word called?,An antonym,Easy,,,
 words-language-05,main,Words & Language,What is a word with the same meaning as another word called?,A synonym,Easy,,,
@@ -431,6 +445,8 @@ hunger-games-42,main,Hunger Games,"Who says ""May the odds be ever in your favou
 hunger-games-43,main,Hunger Games,What is District 12's industry?,Coal mining,Easy,,,
 hunger-games-44,main,Hunger Games,What is District 4's industry?,Fishing and seafood,Medium,,,
 hunger-games-45,main,Hunger Games,Who commentates the Games alongside Caesar Flickerman?,Claudius Templesmith,Hard,,,
+hunger-games-46,main,Hunger Games,Who won the 49th Hunger Games?,Wiress,Hard,,,
+hunger-games-47,main,Hunger Games,Who won the 71st Hunger Games?,Johanna Mason,Hard,,,
 f1-01,main,F1,How many points does a Formula 1 race win earn?,25,Easy,,,
 f1-02,main,F1,"Which F1 team is based in Maranello, Italy?",Ferrari,Easy,,,
 f1-03,main,F1,Which British driver has won seven world titles?,Lewis Hamilton,Easy,,,
@@ -578,32 +594,32 @@ song-57,main,Name That Song,What is the name of this song?,On Sight,Hard,song-57
 song-58,main,Name That Song,What is the name of this song?,Versace On The Floor,Easy,song-58.mp3,6.90,Bruno Mars
 song-59,main,Name That Song,What is the name of this song?,Riptide,Hard,song-59.mp3,9.90,Vance Joy
 song-60,main,Name That Song,What is the name of this song?,Rather Be,Hard,song-60.mp3,4.02,"Clean Bandit, Jess Glynne"
-song-61,main,Name That Song,What is the name of this song?,,Medium,song-61.mp3,10.21,
-song-62,main,Name That Song,What is the name of this song?,,Medium,song-62.mp3,4.60,
-song-63,main,Name That Song,What is the name of this song?,,Medium,song-63.mp3,3.45,
-song-64,main,Name That Song,What is the name of this song?,,Medium,song-64.mp3,9.98,
-song-65,main,Name That Song,What is the name of this song?,,Medium,song-65.mp3,15.99,
-song-66,main,Name That Song,What is the name of this song?,,Medium,song-66.mp3,5.30,
-song-67,main,Name That Song,What is the name of this song?,,Medium,song-67.mp3,3.29,
-song-68,main,Name That Song,What is the name of this song?,,Medium,song-68.mp3,6.01,
-song-69,main,Name That Song,What is the name of this song?,,Medium,song-69.mp3,12.02,
-song-70,main,Name That Song,What is the name of this song?,,Medium,song-70.mp3,3.66,
-song-71,main,Name That Song,What is the name of this song?,,Medium,song-71.mp3,11.62,
-song-72,main,Name That Song,What is the name of this song?,,Medium,song-72.mp3,8.93,
-song-73,main,Name That Song,What is the name of this song?,,Medium,song-73.mp3,7.81,
-song-74,main,Name That Song,What is the name of this song?,,Medium,song-74.mp3,15.46,
-song-75,main,Name That Song,What is the name of this song?,,Medium,song-75.mp3,4.28,
-song-76,main,Name That Song,What is the name of this song?,,Medium,song-76.mp3,9.48,
-song-77,main,Name That Song,What is the name of this song?,,Medium,song-77.mp3,7.47,
-song-78,main,Name That Song,What is the name of this song?,,Medium,song-78.mp3,6.35,
-song-79,main,Name That Song,What is the name of this song?,,Medium,song-79.mp3,10.06,
-song-80,main,Name That Song,What is the name of this song?,,Medium,song-80.mp3,9.17,
-song-81,main,Name That Song,What is the name of this song?,,Medium,song-81.mp3,1.93,
-song-82,main,Name That Song,What is the name of this song?,,Medium,song-82.mp3,1.15,
-song-83,main,Name That Song,What is the name of this song?,,Medium,song-83.mp3,2.30,
-song-84,main,Name That Song,What is the name of this song?,,Medium,song-84.mp3,3.58,
-song-85,main,Name That Song,What is the name of this song?,,Medium,song-85.mp3,9.06,
-song-86,main,Name That Song,What is the name of this song?,,Medium,song-86.mp3,5.54,
+song-61,main,Name That Song,What is the name of this song?,Sexual Healing,Medium,song-61.mp3,10.21,Marvin Gaye
+song-62,main,Name That Song,What is the name of this song?,Love Like This,Medium,song-62.mp3,4.60,Faith Evans
+song-63,main,Name That Song,What is the name of this song?,Let's Stay Together,Hard,song-63.mp3,3.45,Al Green
+song-64,main,Name That Song,What is the name of this song?,Respect,Medium,song-64.mp3,9.98,Aretha Franklin
+song-65,main,Name That Song,What is the name of this song?,With Or Without You,Medium,song-65.mp3,15.99,U2
+song-66,main,Name That Song,What is the name of this song?,Californication,Medium,song-66.mp3,5.30,Red Hot Chili Peppers
+song-67,main,Name That Song,What is the name of this song?,Your Song,Medium,song-67.mp3,3.29,Elton John
+song-68,main,Name That Song,What is the name of this song?,Runaway,Medium,song-68.mp3,6.01,Bon Jovi
+song-69,main,Name That Song,What is the name of this song?,Sultans Of Swing,Hard,song-69.mp3,12.02,Dire Straits
+song-70,main,Name That Song,What is the name of this song?,Hotel California,Medium,song-70.mp3,3.66,Eagles
+song-71,main,Name That Song,What is the name of this song?,Starman,Medium,song-71.mp3,11.62,David Bowie
+song-72,main,Name That Song,What is the name of this song?,Valerie,Easy,song-72.mp3,8.93,"Mark Ronson, Amy Winehouse"
+song-73,main,Name That Song,What is the name of this song?,Livin' On A Prayer,Medium,song-73.mp3,7.81,Bon Jovi
+song-74,main,Name That Song,What is the name of this song?,The Great Gig In The Sky,Hard,song-74.mp3,15.46,Pink Floyd
+song-75,main,Name That Song,What is the name of this song?,Suspicious Minds,Easy,song-75.mp3,4.28,Elvis Presley
+song-76,main,Name That Song,What is the name of this song?,Somethin' Stupid,Hard,song-76.mp3,9.48,"Frank Sinatra, Nancy Sinatra"
+song-77,main,Name That Song,What is the name of this song?,Fly Me To The Moon,Medium,song-77.mp3,7.47,Frank Sinatra
+song-78,main,Name That Song,What is the name of this song?,FE!N,Medium,song-78.mp3,6.35,"Travis Scott, Playboi Carti"
+song-79,main,Name That Song,What is the name of this song?,War,Medium,song-79.mp3,10.06,
+song-80,main,Name That Song,What is the name of this song?,Master Of Puppets,Medium,song-80.mp3,9.17,Metallica
+song-81,main,Name That Song,What is the name of this song?,Jump,Medium,song-81.mp3,1.93,Van Halen
+song-82,main,Name That Song,What is the name of this song?,Baby,Hard,song-82.mp3,1.15,"Justin Bieber, Ludacris"
+song-83,main,Name That Song,What is the name of this song?,My Love,Hard,song-83.mp3,2.30,"Justin Timberlake, T.I."
+song-84,main,Name That Song,What is the name of this song?,Suit & Tie,Medium,song-84.mp3,3.58,"Justin Timberlake, JAY-Z"
+song-85,main,Name That Song,What is the name of this song?,Lovely Day,Hard,song-85.mp3,9.06,Bill Withers
+song-86,main,Name That Song,What is the name of this song?,Ain't No Sunshine,Medium,song-86.mp3,5.54,Bill Withers
 face-off-01,faceoff,Face-off,What is 7 times 8?,56,,,,
 face-off-02,faceoff,Face-off,What is the largest ocean on Earth?,Pacific,,,,
 face-off-03,faceoff,Face-off,What is the capital of France?,Paris,,,,
