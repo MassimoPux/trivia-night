@@ -82,3 +82,14 @@ test('rankByLevel prefers the round level, then the nearest', () => {
   assert.deepEqual(G.rankByLevel([qs[0], qs[2]], ['Medium']).map((q) => q.id), ['e', 'h']);
   assert.deepEqual(G.rankByLevel([{ id: 'x' }, qs[2]], ['Easy', 'Medium']).map((q) => q.id), ['x']);
 });
+
+test('song questions: half points for the song, half for the artist', () => {
+  const G = require('../public/js/game.js');
+  const teams = [{ id: 'a', score: 0 }, { id: 'b', score: 0 }, { id: 'c', score: 0 }];
+  const q = { value: 10, modifier: 'normal', results: { a: { song: true, artist: true }, b: { song: true, artist: false }, c: { song: false, artist: false } } };
+  assert.deepEqual(G.scoreQuestion(q, teams, 20).deltas, { a: 10, b: 5, c: 0 });
+  assert.deepEqual(G.scoreQuestion({ ...q, modifier: 'double' }, teams, 20).deltas, { a: 20, b: 10, c: 0 });
+  assert.deepEqual(G.scoreQuestion({ ...q, modifier: 'wronglose' }, teams, 20).deltas, { a: 10, b: 0, c: -10 });
+  const j = G.scoreQuestion({ ...q, modifier: 'jackpot' }, teams, 30);
+  assert.equal(j.deltas.a, 20); assert.equal(j.deltas.b, 10); assert.equal(j.jackpotPaid, 30);
+});

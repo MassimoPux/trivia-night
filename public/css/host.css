@@ -72,6 +72,8 @@ textarea, input { width: 100%; font: inherit; color: var(--text); background: va
 .mark-row .yes.on { background: var(--green); border-color: var(--green); color: #032; }
 .mark-row .no.on { background: #4a1d2e; border-color: var(--red); color: #fff; }
 .mark-row .first { font-size: .9rem; }
+.mark-row .part { font-size: .95rem; min-width: 84px; }
+.mark-row .part.on { background: var(--green); border-color: var(--green); color: #032; }
 .mark-row .first.on { background: var(--gold); color: #000; border-color: var(--gold); }
 .preview { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .pv { font-size: .8rem; background: var(--panel); border-bottom: 3px solid var(--tc); padding: 4px 8px; border-radius: 8px; }

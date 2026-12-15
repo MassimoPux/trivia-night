@@ -145,15 +145,18 @@
         const q = s.current;
         return `${topBar()}<div class="col full">
           <p class="sub">${esc(q.question.question)}</p>
-          <div class="answer pop">${esc(q.question.answer)}</div>
+          <div class="answer pop">${esc(q.question.answer)}${q.question.artist ? `<div class="artist">by ${esc(q.question.artist)}</div>` : ''}</div>
           ${q.jackpotPaid ? `<div class="jackpot-win pop">JACKPOT! +${q.jackpotEach} each</div>` : ''}
           <div class="results">${s.teams.map((t, i) => {
-            const ok = q.results[t.id] === true;
+            const cr = G.credit(q.results[t.id]);
+            const ok = cr > 0;
+            const r = q.results[t.id];
+            const part = cr > 0 && cr < 1 ? `<small>${r.song ? 'SONG' : 'ARTIST'} ONLY</small>` : '';
             const d = q.deltas[t.id];
             const first = q.modifier === 'fastest' && q.firstTeamId === t.id;
             return `<div class="res-tile ${ok ? 'ok' : 'bad'} flip" style="--tc:${t.color}; animation-delay:${0.6 + i * 0.25}s">
               <div class="res-name">${esc(t.name)}</div>
-              <div class="res-mark">${ok ? '✓' : '✗'}${first ? '<small>FIRST!</small>' : ''}</div>
+              <div class="res-mark">${ok ? '✓' : '✗'}${part}${first ? '<small>FIRST!</small>' : ''}</div>
               <div class="res-delta ${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d ? fmt(d) : '0'}</div>
               <div class="res-total">${t.score}</div>
             </div>`;

@@ -116,32 +116,44 @@
   // Work out each team's points for a finished question.
   // q: { modifier, value, results: {teamId: true|false}, firstTeamId, underdogIds }
   // Returns { deltas: {teamId: n}, jackpotPaid: n, jackpotEach: n }
+  // How much of a question a team got: true = all of it; for songs
+  // {song, artist} gives half for each part.
+  function credit(r) {
+    if (r === true) return 1;
+    if (r && typeof r === 'object') return (r.song ? 0.5 : 0) + (r.artist ? 0.5 : 0);
+    return 0;
+  }
+
   function scoreQuestion(q, teams, jackpot) {
     const v = q.value;
     const deltas = {};
-    const correctIds = teams.filter((t) => q.results[t.id] === true).map((t) => t.id);
+    const cr = (t) => credit(q.results[t.id]);
+    const totalCredit = teams.reduce((n, t) => n + cr(t), 0);
     let jackpotPaid = 0, jackpotEach = 0;
     for (const t of teams) {
-      const ok = q.results[t.id] === true;
+      const c = cr(t);
+      const pts = (mult) => Math.round(mult * v * c);
       let d = 0;
       switch (q.modifier) {
-        case 'double': d = ok ? 2 * v : 0; break;
-        case 'triple': d = ok ? 3 * v : 0; break;
-        case 'wronglose': d = ok ? v : -v; break;
-        case 'fastest': d = ok && t.id === q.firstTeamId ? 2 * v : 0; break;
-        case 'underdog': d = ok ? ((q.underdogIds || []).includes(t.id) ? 3 * v : v) : 0; break;
+        case 'double': d = pts(2); break;
+        case 'triple': d = pts(3); break;
+        // each part wrong loses its share; all wrong loses the full value
+        case 'wronglose': d = Math.round(v * c - v * (1 - c)); break;
+        case 'fastest': d = c > 0 && t.id === q.firstTeamId ? pts(2) : 0; break;
+        case 'underdog': d = pts((q.underdogIds || []).includes(t.id) ? 3 : 1); break;
         case 'jackpot': {
-          if (ok) {
-            jackpotEach = roundUpTo5(jackpot / correctIds.length);
-            d = jackpotEach;
+          // the pot is shared by how much each team got right
+          if (c > 0) {
+            d = roundUpTo5(jackpot * c / totalCredit);
+            jackpotEach = Math.max(jackpotEach, d);
           }
           break;
         }
-        default: d = ok ? v : 0;
+        default: d = pts(1);
       }
       deltas[t.id] = d;
     }
-    if (q.modifier === 'jackpot' && correctIds.length) jackpotPaid = jackpot;
+    if (q.modifier === 'jackpot' && totalCredit > 0) jackpotPaid = jackpot;
     return { deltas, jackpotPaid, jackpotEach };
   }
 
@@ -203,7 +215,7 @@
   return {
     WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, TEAM_COLORS, TEAM_NAMES,
     shuffle, buildWheel, randomTeams, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
-    scoreQuestion, faceoffJackpot, standings,
+    credit, scoreQuestion, faceoffJackpot, standings,
     SPIN_SPEED, STOP_DURATION, wheelAngle, wheelFinalAngle, wedgeUnderPointer, wheelLanded,
   };
 });

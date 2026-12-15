@@ -37,3 +37,8 @@ test('reads song clips and skips ones without an answer yet', () => {
   assert.equal(qs[0].duration, 4.36);
   assert.equal(qs[1].audio, undefined);
 });
+
+test('reads the artist for song clips', () => {
+  const qs = parseQuestionsCsv('type,category,question,answer,difficulty,audio,duration,artist\nmain,Name That Song,What is the name of this song?,Dancing Queen,Easy,song-01.mp3,4,ABBA\n');
+  assert.equal(qs[0].artist, 'ABBA');
+});

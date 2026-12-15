@@ -228,3 +228,4 @@ body.flash #stage::after { content: ""; position: absolute; inset: 0; background
 .eq.on i:nth-child(8) { animation-delay: -.5s; } .eq.on i:nth-child(9) { animation-delay: -.35s; }
 @keyframes eqb { from { height: 15%; } to { height: 100%; } }
 .clip-note { font-size: 46px; font-weight: 700; opacity: .8; }
+.answer .artist { font-size: .55em; opacity: .8; margin-top: 6px; }

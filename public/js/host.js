@@ -45,6 +45,7 @@
       jackpot: G.DEFAULT_SETTINGS.jackpotStart,
       wheel: { wedges: G.buildWheel(1), startedAt: null, restAngle: 0 },
       offered: [],
+      asked: [], // questions already shown this game, never repeated
       current: null,
       faceoff: null,
       overlay: null,
@@ -101,23 +102,30 @@
   function roundLevels() {
     return G.levelsForRound(state.round, state.settings.rounds);
   }
+  // same wording counts as the same question, even across lists (e.g. main and face-off)
+  const askKey = (q) => (q.audio ? 'a:' + q.audio : 't:' + String(q.question).trim().toLowerCase());
+  const notAsked = (asked) => { const set = new Set(asked || []); return (q) => !set.has(askKey(q)); };
+  function availableIn(cat) {
+    return mainQs().filter((q) => q.category === cat).filter(notAsked(state.asked));
+  }
   function unusedIn(cat) {
-    return mainQs().filter((q) => q.category === cat && !used.has(q.id));
+    return availableIn(cat).filter((q) => !used.has(q.id));
   }
   // categories that still have an unused question at this round's level
   function freshAtLevel(cat) {
     const lv = roundLevels();
     return unusedIn(cat).filter((q) => lv.includes(q.difficulty || 'Medium')).length;
   }
-  function pickQuestion(type, cat, exceptId) {
-    const pool = questions.filter((q) => q.type === type && (!cat || q.category === cat) && q.id !== exceptId);
+  function pickQuestion(type, cat, exceptId, asked) {
+    const pool = questions.filter((q) => q.type === type && (!cat || q.category === cat) && q.id !== exceptId)
+      .filter(notAsked(asked || state.asked));
     const fresh = pool.filter((q) => !used.has(q.id));
     let list = fresh.length ? fresh : pool;
     if (!list.length) return null;
     if (type === 'main') list = G.rankByLevel(list, roundLevels());
     const q = list[Math.floor(Math.random() * list.length)];
-    const out = { id: q.id, question: q.question, answer: q.answer, category: q.category, difficulty: q.difficulty || '', reused: !fresh.length };
-    if (q.audio) Object.assign(out, { audio: q.audio, duration: q.duration });
+    const out = { id: q.id, question: q.question, answer: q.answer, category: q.category, difficulty: q.difficulty || '', reused: !fresh.length, key: askKey(q) };
+    if (q.audio) Object.assign(out, { audio: q.audio, duration: q.duration, artist: q.artist || '' });
     return out;
   }
   // a song clip's timer waits until the host first plays the clip
@@ -207,7 +215,8 @@
     showCategories() {
       act((s) => {
         if (s.current.modifier !== 'jackpot') s.jackpot += s.settings.jackpotGrowth;
-        const cats = categories();
+        // only categories with a question not yet asked this game
+        const cats = categories().filter((c) => availableIn(c).length);
         const atLevel = cats.filter((c) => freshAtLevel(c));
         const withFresh = cats.filter((c) => unusedIn(c).length);
         const pool = atLevel.length >= 3 ? atLevel : withFresh.length >= 3 ? withFresh : cats;
@@ -218,8 +227,9 @@
     },
     chooseCategory(cat) {
       const q = pickQuestion('main', cat);
-      if (!q) return toast('No questions in that category');
+      if (!q) return toast('No questions left in that category');
       act((s) => {
+        s.asked = (s.asked || []).concat(q.key);
         const level = Math.min(s.heat[cat] || 0, s.settings.heatMaxLevel);
         for (const c of s.offered) if (c !== cat) s.heat[c] = Math.min((s.heat[c] || 0) + 1, s.settings.heatMaxLevel);
         s.heat[cat] = 0;
@@ -240,9 +250,10 @@
     },
     swapQuestion() {
       const q = pickQuestion('main', state.current.category, state.current.question.id);
-      if (!q) return toast('No other questions in this category');
+      if (!q) return toast('No other questions left in this category');
       markUsed(state.current.question.id);
       act((s) => {
+        s.asked = (s.asked || []).concat(q.key);
         s.current.question = q;
         s.current.clip = null;
         s.timer = newTimer(s, q);
@@ -286,15 +297,24 @@
         if (!val && s.current.firstTeamId === teamId) s.current.firstTeamId = null;
       }, { undoable: false });
     },
+    markPart(teamId, part) {
+      act((s) => {
+        const prev = s.current.results[teamId];
+        const r = prev && typeof prev === 'object' ? { ...prev } : { song: prev === true, artist: prev === true };
+        r[part] = !r[part];
+        s.current.results[teamId] = r;
+        if (!G.credit(r) && s.current.firstTeamId === teamId) s.current.firstTeamId = null;
+      }, { undoable: false });
+    },
     setFirst(teamId) {
       act((s) => {
         s.current.firstTeamId = s.current.firstTeamId === teamId ? null : teamId;
-        if (s.current.firstTeamId) s.current.results[teamId] = true;
+        if (s.current.firstTeamId && !G.credit(s.current.results[teamId])) s.current.results[teamId] = true;
       }, { undoable: false });
     },
     reveal() {
       const c = state.current;
-      if (c.modifier === 'fastest' && Object.values(c.results).some(Boolean) && !c.firstTeamId) {
+      if (c.modifier === 'fastest' && Object.values(c.results).some((r) => G.credit(r) > 0) && !c.firstTeamId) {
         return toast('Tap which team was FIRST');
       }
       markUsed(c.question.id);
@@ -340,8 +360,9 @@
     },
     startFaceoff() {
       const q = pickQuestion('faceoff');
-      if (!q) return toast('No face-off questions loaded');
+      if (!q) return toast('No face-off questions left');
       act((s) => {
+        s.asked = (s.asked || []).concat(q.key);
         s.faceoff.correct = {};
         s.faceoff.locked = [];
         s.faceoff.q = q;
@@ -356,10 +377,8 @@
     faceoffNext(s, last) {
       markUsed(s.faceoff.q && s.faceoff.q.id);
       let q = null;
-      for (let i = 0; i < 20; i++) {
-        q = pickQuestion('faceoff');
-        if (!q || !s.faceoff.usedIds.includes(q.id)) break;
-      }
+      q = pickQuestion('faceoff', null, null, s.asked);
+      if (q) s.asked = (s.asked || []).concat(q.key);
       s.faceoff.last = last;
       s.faceoff.locked = [];
       s.faceoff.q = q;
@@ -397,7 +416,9 @@
         const top = Math.max(...s.teams.map((t) => t.score));
         const tied = s.teams.filter((t) => t.score === top).map((t) => t.id);
         if (tied.length > 1) {
-          s.tiebreak = { teamIds: tied, q: pickQuestion('tiebreak'), showAnswer: false };
+          const tq = pickQuestion('tiebreak', null, null, s.asked);
+          if (tq) s.asked = (s.asked || []).concat(tq.key);
+          s.tiebreak = { teamIds: tied, q: tq, showAnswer: false };
           s.phase = 'tiebreak';
         } else {
           s.final = { winnerIds: tied };
@@ -537,8 +558,11 @@
         <div class="mark-row" style="--tc:${t.color}">
           <span class="mname">${esc(t.name)}${under ? ' <em>underdog</em>' : ''}</span>
           ${fastest ? `<button class="first ${first ? 'on' : ''}" data-a="first" data-id="${t.id}">1st</button>` : ''}
+          ${c.question.audio ? `
+          <button class="part ${r && r.song ? 'on' : ''}" data-a="markPart" data-id="${t.id}" data-part="song">Song ✓</button>
+          <button class="part ${r && r.artist ? 'on' : ''}" data-a="markPart" data-id="${t.id}" data-part="artist">Artist ✓</button>` : `
           <button class="yes ${r === true ? 'on' : ''}" data-a="mark" data-id="${t.id}" data-v="1">✓</button>
-          <button class="no ${r === false || r === undefined ? 'on' : ''}" data-a="mark" data-id="${t.id}" data-v="0">✗</button>
+          <button class="no ${r === false || r === undefined ? 'on' : ''}" data-a="mark" data-id="${t.id}" data-v="0">✗</button>`}
         </div>`;
     }).join('');
   }
@@ -617,7 +641,9 @@
           <div class="qbox">${esc(c.question.question)}</div>
           ${c.question.audio ? `<button class="primary big" data-a="playClip">${c.clip ? '↻ Play clip again' : '▶ Play clip on TV'}</button>
           <p class="muted" data-clip-status>${clipStatus(s)}</p>` : ''}
-          <div class="abox">Answer: <b>${esc(c.question.answer)}</b></div>
+          ${c.question.audio
+            ? `<div class="abox">Song: <b>${esc(c.question.answer)}</b><br>Artist: <b>${esc(c.question.artist || '(not set)')}</b><br><small>Half the points for the song, half for the artist.</small></div>`
+            : `<div class="abox">Answer: <b>${esc(c.question.answer)}</b></div>`}
           ${c.question.reused ? '<p class="warn">All questions in this category have been used; this is a repeat.</p>' : ''}
           <div class="timer-row">
             <span class="timer" data-timer>${Math.ceil(remaining(s.timer) / 1000)}</span>
@@ -635,7 +661,7 @@
         const c = s.current;
         const last = s.qInRound + 1 >= s.settings.questionsPerRound;
         return `
-          <h2>Answer: ${esc(c.question.answer)}</h2>
+          <h2>Answer: ${esc(c.question.answer)}${c.question.artist ? ` <small>by ${esc(c.question.artist)}</small>` : ''}</h2>
           <div class="deltas">${s.teams.map((t) => `<div style="--tc:${t.color}"><span>${esc(t.name)}</span><b class="${c.deltas[t.id] < 0 ? 'neg' : ''}">${fmt(c.deltas[t.id])}</b></div>`).join('')}</div>
           ${c.jackpotPaid ? `<p class="gold">Jackpot of ${c.jackpotPaid} paid out!</p>` : ''}
           <button class="primary big" data-a="nextQuestion">${last ? 'End of round → scoreboard' : 'Next question'}</button>
@@ -771,6 +797,7 @@
       case 'addTime': A.addTime(); break;
       case 'endTimer': A.endTimer(); break;
       case 'mark': A.mark(id, b.dataset.v === '1'); break;
+      case 'markPart': A.markPart(id, b.dataset.part); break;
       case 'first': A.setFirst(id); break;
       case 'reveal': A.reveal(); break;
       case 'nextQuestion': A.nextQuestion(); break;
