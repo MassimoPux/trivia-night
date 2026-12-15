@@ -12,7 +12,7 @@
     wronglose: { label: 'Wrong Answers Lose', short: 'WRONG = -',  color: '#e8432e', desc: 'Right answers score. Wrong or blank answers LOSE points!' },
     fastest:   { label: 'Fastest Finger',     short: 'FASTEST',    color: '#fff1d6', desc: 'Only the first correct board scores, and it scores 2x!' },
     underdog:  { label: 'Underdog',           short: 'UNDERDOG',   color: '#8fd14f', desc: 'Last place scores 3x if correct!' },
-    jackpot:   { label: 'Jackpot',            short: 'JACKPOT',    color: '#ffc93c', desc: 'Correct teams split the Jackpot!' },
+    jackpot:   { label: 'Jackpot',            short: 'JACKPOT',    color: '#ffc93c', desc: 'Usual points PLUS correct teams split the Jackpot!' },
   };
 
   // Wedge counts per round (8 wedges each). Rounds past the table reuse the last column.
@@ -142,10 +142,11 @@
         case 'fastest': d = c > 0 && t.id === q.firstTeamId ? pts(2) : 0; break;
         case 'underdog': d = pts((q.underdogIds || []).includes(t.id) ? 3 : 1); break;
         case 'jackpot': {
-          // the pot is shared by how much each team got right
+          // usual points, plus the pot shared by how much each team got right
           if (c > 0) {
-            d = roundUpTo5(jackpot * c / totalCredit);
-            jackpotEach = Math.max(jackpotEach, d);
+            const share = roundUpTo5(jackpot * c / totalCredit);
+            d = pts(1) + share;
+            jackpotEach = Math.max(jackpotEach, share);
           }
           break;
         }

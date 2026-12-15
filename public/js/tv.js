@@ -131,7 +131,7 @@
           <div class="qhead">
             <div class="qcat">${esc(q.category)}${q.heatLevel ? ` ${flames(q.heatLevel)}` : ''}</div>
             <div class="mod-chip" style="--wc:${W(m).color}">${W(m).label}</div>
-            <div class="qval">${m === 'jackpot' ? `JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
+            <div class="qval">${m === 'jackpot' ? `${q.value} PTS + JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
           </div>
           ${q.question.audio ? `<div class="qtext song"><div>${esc(q.question.question)}</div><div class="eq" id="eq">${'<i></i>'.repeat(9)}</div><div class="clip-note" id="clip-note"></div></div>` : `<div class="qtext">${esc(q.question.question)}</div>`}
           <div class="qfoot">

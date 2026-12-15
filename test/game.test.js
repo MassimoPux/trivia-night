@@ -34,9 +34,9 @@ test('underdog triples all tied last-place teams', () => {
   assert.deepEqual(G.scoreQuestion({ modifier: 'underdog', value: 10, results, underdogIds: ids }, teams, 20).deltas, { t1: 10, t2: 30, t3: 0, t4: 0 });
 });
 
-test('jackpot split rounds up to nearest 5', () => {
+test('jackpot: usual points plus the pot split, rounded up to nearest 5', () => {
   const r = G.scoreQuestion({ modifier: 'jackpot', value: 10, results: { t1: true, t2: true, t3: true } }, teams, 35);
-  assert.deepEqual(r.deltas, { t1: 15, t2: 15, t3: 15, t4: 0 });
+  assert.deepEqual(r.deltas, { t1: 25, t2: 25, t3: 25, t4: 0 });
   assert.equal(r.jackpotPaid, 35);
   const none = G.scoreQuestion({ modifier: 'jackpot', value: 10, results: {} }, teams, 35);
   assert.equal(none.jackpotPaid, 0);
@@ -91,5 +91,5 @@ test('song questions: half points for the song, half for the artist', () => {
   assert.deepEqual(G.scoreQuestion({ ...q, modifier: 'double' }, teams, 20).deltas, { a: 20, b: 10, c: 0 });
   assert.deepEqual(G.scoreQuestion({ ...q, modifier: 'wronglose' }, teams, 20).deltas, { a: 10, b: 0, c: -10 });
   const j = G.scoreQuestion({ ...q, modifier: 'jackpot' }, teams, 30);
-  assert.equal(j.deltas.a, 20); assert.equal(j.deltas.b, 10); assert.equal(j.jackpotPaid, 30);
+  assert.equal(j.deltas.a, 30); assert.equal(j.deltas.b, 15); assert.equal(j.jackpotPaid, 30);
 });

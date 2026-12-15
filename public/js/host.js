@@ -637,7 +637,7 @@
       case 'question': {
         const c = s.current;
         return `
-          <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `Pot ${s.jackpot}` : `${c.value} pts`}</span></div>
+          <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `${c.value} pts + pot ${s.jackpot}` : `${c.value} pts`}</span></div>
           <div class="qbox">${esc(c.question.question)}</div>
           <button class="ghost newq" data-a="swap">🔄 New question <small>(same category)</small></button>
           ${c.question.audio ? `<button class="primary big" data-a="playClip">${c.clip ? '↻ Play clip again' : '▶ Play clip on TV'}</button>
