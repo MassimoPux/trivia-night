@@ -639,6 +639,7 @@
         return `
           <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `Pot ${s.jackpot}` : `${c.value} pts`}</span></div>
           <div class="qbox">${esc(c.question.question)}</div>
+          <button class="ghost newq" data-a="swap">🔄 New question <small>(same category)</small></button>
           ${c.question.audio ? `<button class="primary big" data-a="playClip">${c.clip ? '↻ Play clip again' : '▶ Play clip on TV'}</button>
           <p class="muted" data-clip-status>${clipStatus(s)}</p>` : ''}
           ${c.question.audio
@@ -654,8 +655,7 @@
           <h3>Mark answers ${c.modifier === 'fastest' ? '<small>(tap 1st for the fastest correct team)</small>' : ''}</h3>
           ${teamMarkButtons()}
           <div class="preview">${previewDeltas()}</div>
-          <button class="primary big" data-a="reveal">Reveal answer &amp; score</button>
-          <button class="ghost" data-a="swap">Swap for another question</button>`;
+          <button class="primary big" data-a="reveal">Reveal answer &amp; score</button>`;
       }
       case 'reveal': {
         const c = s.current;
