@@ -429,7 +429,7 @@
       act((s) => {
         if (s.round < s.settings.rounds) {
           s.round += 1; s.qInRound = 0;
-          s.wheel = { wedges: G.draftWheel(), owners: [], startedAt: null, restAngle: 0 };
+          s.wheel = { wedges: G.draftWheel(s.round), owners: [], startedAt: null, restAngle: 0 };
           s.draft = null;
           s.phase = 'round_intro';
         } else {

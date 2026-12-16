@@ -25,21 +25,61 @@
     empty:     { label: 'Empty slot',         short: '?',          color: '#5a2a10', desc: 'Filled in the draft.' },
   };
 
-  // Every round: 4 Normal + 1 Jackpot, plus DRAFT_SLOTS wedges the teams draft.
-  const BASE_WHEEL = ['normal', 'normal', 'normal', 'normal', 'jackpot'];
+  // Base wedges per round (plus DRAFT_SLOTS wedges the teams draft).
+  // Normals turn into Doubles as the game goes on; round 4 has no Normals.
+  const BASE_BY_ROUND = [
+    ['normal', 'normal', 'normal', 'normal', 'jackpot'],
+    ['normal', 'normal', 'normal', 'double', 'jackpot'],
+    ['normal', 'normal', 'double', 'double', 'jackpot'],
+    ['double', 'double', 'double', 'triple', 'jackpot'],
+  ];
+  const BASE_WHEEL = BASE_BY_ROUND[0];
   const DRAFT_SLOTS = 5;
-  const DRAFT_POOL = ['double', 'fastest', 'underdog', 'doubledown', 'rapid', 'potboost', 'heatwave', 'mystery', 'blindpick', 'followup', 'lonewolf', 'timebomb'];
-  const DRAFT_POOL_LATER = ['triple', 'wronglose']; // join the pool from round 2
+  // How likely each wedge is to be dealt as a draft option, by round (0 = not yet).
+  // Double fades out, Triple grows, intense perks arrive later, Fastest stays common.
+  const DRAFT_WEIGHTS = {
+    //           R1 R2 R3 R4
+    double:     [6, 4, 2, 1],
+    fastest:    [5, 5, 5, 5],
+    triple:     [0, 1, 3, 5],
+    potboost:   [3, 3, 3, 2],
+    heatwave:   [3, 3, 3, 3],
+    blindpick:  [3, 3, 2, 2],
+    followup:   [3, 3, 2, 2],
+    mystery:    [2, 3, 3, 3],
+    rapid:      [2, 3, 3, 3],
+    doubledown: [1, 2, 3, 3],
+    wronglose:  [0, 1, 3, 4],
+    underdog:   [0, 0, 2, 3],
+    lonewolf:   [0, 0, 2, 3],
+    timebomb:   [0, 0, 2, 3],
+  };
   // Mystery can become any of these (if on the wheel this round): ones that
   // still make sense after the boards are up.
   const MYSTERY_OK = ['double', 'triple', 'underdog', 'jackpot', 'doubledown', 'potboost', 'heatwave', 'followup', 'lonewolf'];
 
-  function draftPool(round) { return round >= 2 ? DRAFT_POOL.concat(DRAFT_POOL_LATER) : DRAFT_POOL.slice(); }
-  function dealOptions(round, n = 3, rand = Math.random) { return shuffle(draftPool(round), rand).slice(0, n); }
+  const roundIdx = (round, len) => Math.max(0, Math.min(len - 1, (round || 1) - 1));
+  function draftWeight(k, round) { const w = DRAFT_WEIGHTS[k]; return w ? w[roundIdx(round, w.length)] : 0; }
+  function draftPool(round) { return Object.keys(DRAFT_WEIGHTS).filter((k) => draftWeight(k, round) > 0); }
+  // Weighted pick of n different options.
+  function dealOptions(round, n = 3, rand = Math.random) {
+    let pool = draftPool(round);
+    const out = [];
+    while (out.length < n && pool.length) {
+      const total = pool.reduce((a, k) => a + draftWeight(k, round), 0);
+      let r = rand() * total, i = 0;
+      while (i < pool.length - 1 && (r -= draftWeight(pool[i], round)) >= 0) i++;
+      out.push(pool[i]);
+      pool = pool.filter((_, j) => j !== i);
+    }
+    return out;
+  }
+  function baseWheel(round) { return BASE_BY_ROUND[roundIdx(round, BASE_BY_ROUND.length)].slice(); }
 
   // Wheel at the start of the draft: base wedges and empty slots alternating.
-  function draftWheel(rand = Math.random) {
-    const base = shuffle(BASE_WHEEL, rand);
+  function draftWheel(round = 1, rand = Math.random) {
+    if (typeof round === 'function') { rand = round; round = 1; }
+    const base = shuffle(baseWheel(round), rand);
     const out = [];
     for (let i = 0; i < Math.max(base.length, DRAFT_SLOTS); i++) {
       if (i < base.length) out.push(base[i]);
@@ -259,7 +299,7 @@
   return {
     WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, TEAM_COLORS, TEAM_NAMES,
     shuffle, buildWheel, randomTeams, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
-    BASE_WHEEL, DRAFT_SLOTS, MYSTERY_OK, draftPool, dealOptions, draftWheel, resolveMystery,
+    BASE_WHEEL, BASE_BY_ROUND, DRAFT_WEIGHTS, baseWheel, draftWeight, DRAFT_SLOTS, MYSTERY_OK, draftPool, dealOptions, draftWheel, resolveMystery,
     credit, scoreQuestion, faceoffJackpot, standings,
     SPIN_SPEED, STOP_DURATION, wheelAngle, wheelFinalAngle, wedgeUnderPointer, wheelLanded,
   };

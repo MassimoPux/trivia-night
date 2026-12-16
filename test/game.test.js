@@ -100,6 +100,19 @@ test('draft wheel: base wedges with empty slots between, pool grows after round 
   assert.equal(w.filter((k) => k === 'empty').length, G.DRAFT_SLOTS);
   assert.ok(!G.draftPool(1).includes('wronglose'));
   assert.ok(G.draftPool(2).includes('wronglose') && G.draftPool(2).includes('triple'));
+  for (const k of ['timebomb', 'lonewolf', 'underdog']) {
+    assert.ok(!G.draftPool(2).includes(k) && G.draftPool(3).includes(k), k);
+  }
+  assert.ok(G.draftWeight('double', 1) > G.draftWeight('double', 4));
+  assert.ok(G.draftWeight('triple', 4) > G.draftWeight('triple', 2));
+  for (let r = 1; r <= 4; r++) assert.ok(G.draftWeight('fastest', r) >= 5);
+  const count = (w, k) => w.filter((x) => x === k).length;
+  const w1 = G.draftWheel(1), w4 = G.draftWheel(4);
+  assert.equal(count(w1, 'normal'), 4); assert.equal(count(w1, 'jackpot'), 1);
+  assert.equal(count(w4, 'normal'), 0); assert.equal(count(w4, 'double'), 3);
+  assert.equal(count(w4, 'triple'), 1); assert.equal(count(w4, 'jackpot'), 1);
+  assert.ok(count(G.draftWheel(2), 'normal') > count(G.draftWheel(3), 'normal'));
+  for (let i = 0; i < 200; i++) assert.equal(new Set(G.dealOptions(3)).size, 3);
   const opts = G.dealOptions(1);
   assert.equal(new Set(opts).size, 3);
   for (const k of G.draftPool(2)) assert.ok(G.WEDGES[k], k);
