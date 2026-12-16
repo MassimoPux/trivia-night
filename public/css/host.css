@@ -99,3 +99,5 @@ textarea, input { width: 100%; font: inherit; color: var(--text); background: va
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 40px); opacity: 0; background: #fff; color: #000; padding: 10px 16px; border-radius: 12px; font-weight: 600; transition: .25s; z-index: 20; pointer-events: none; max-width: 90vw; text-align: center; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 .newq { width: 100%; margin: 4px 0 10px; }
+.draftopt { display: block; text-align: left; border-left: 10px solid var(--wc); }
+.draftopt small { display: block; font-size: .85rem; font-weight: 400; opacity: .8; margin-top: 4px; }

@@ -13,7 +13,45 @@
     fastest:   { label: 'Fastest Finger',     short: 'FASTEST',    color: '#fff1d6', desc: 'Only the first correct board scores, and it scores 2x!' },
     underdog:  { label: 'Underdog',           short: 'UNDERDOG',   color: '#8fd14f', desc: 'Last place scores 3x if correct!' },
     jackpot:   { label: 'Jackpot',            short: 'JACKPOT',    color: '#ffc93c', desc: 'Usual points PLUS correct teams split the Jackpot!' },
+    doubledown:{ label: 'Double Down',        short: 'DBL DOWN',   color: '#f48fb1', desc: 'The team that drafted this scores 2x. Everyone else scores normally.' },
+    rapid:     { label: 'Rapid',              short: 'RAPID',      color: '#7ec8e3', desc: 'Only 15 seconds! Correct answers score 2x.' },
+    potboost:  { label: 'Pot Boost',          short: 'POT +20',    color: '#e0a800', desc: '+20 into the Jackpot! Normal points this question.' },
+    heatwave:  { label: 'Heat Wave',          short: 'HEAT WAVE',  color: '#ff4d00', desc: 'Every hot category gets an extra flame!' },
+    mystery:   { label: 'Mystery',            short: 'MYSTERY',    color: '#6b3fa0', desc: 'The effect is a secret until the answers are revealed…' },
+    blindpick: { label: 'Blind Pick',         short: 'BLIND',      color: '#3d2a1e', desc: 'The categories are face down. Pick a card: 1, 2 or 3!' },
+    followup:  { label: 'Follow-up',          short: 'FOLLOW-UP',  color: '#a3d977', desc: 'Get it right and you earn a bonus question for +10!' },
+    lonewolf:  { label: 'Lone Wolf',          short: 'LONE WOLF',  color: '#9aa5b1', desc: 'If only ONE team gets it right, they score 3x!' },
+    timebomb:  { label: 'Time Bomb',          short: 'TIME BOMB',  color: '#1a1a1a', desc: 'Secret timer! Boards up when the bomb goes off…' },
+    empty:     { label: 'Empty slot',         short: '?',          color: '#5a2a10', desc: 'Filled in the draft.' },
   };
+
+  // Every round: 4 Normal + 1 Jackpot, plus DRAFT_SLOTS wedges the teams draft.
+  const BASE_WHEEL = ['normal', 'normal', 'normal', 'normal', 'jackpot'];
+  const DRAFT_SLOTS = 5;
+  const DRAFT_POOL = ['double', 'fastest', 'underdog', 'doubledown', 'rapid', 'potboost', 'heatwave', 'mystery', 'blindpick', 'followup', 'lonewolf', 'timebomb'];
+  const DRAFT_POOL_LATER = ['triple', 'wronglose']; // join the pool from round 2
+  // Mystery can become any of these (if on the wheel this round): ones that
+  // still make sense after the boards are up.
+  const MYSTERY_OK = ['double', 'triple', 'underdog', 'jackpot', 'doubledown', 'potboost', 'heatwave', 'followup', 'lonewolf'];
+
+  function draftPool(round) { return round >= 2 ? DRAFT_POOL.concat(DRAFT_POOL_LATER) : DRAFT_POOL.slice(); }
+  function dealOptions(round, n = 3, rand = Math.random) { return shuffle(draftPool(round), rand).slice(0, n); }
+
+  // Wheel at the start of the draft: base wedges and empty slots alternating.
+  function draftWheel(rand = Math.random) {
+    const base = shuffle(BASE_WHEEL, rand);
+    const out = [];
+    for (let i = 0; i < Math.max(base.length, DRAFT_SLOTS); i++) {
+      if (i < base.length) out.push(base[i]);
+      if (i < DRAFT_SLOTS) out.push('empty');
+    }
+    return out;
+  }
+
+  function resolveMystery(wedges, rand = Math.random) {
+    const opts = [...new Set(wedges.filter((k) => MYSTERY_OK.includes(k)))];
+    return opts.length ? opts[Math.floor(rand() * opts.length)] : 'double';
+  }
 
   // Wedge counts per round (8 wedges each). Rounds past the table reuse the last column.
   const WHEEL_BY_ROUND = [
@@ -127,7 +165,9 @@
   function scoreQuestion(q, teams, jackpot) {
     const v = q.value;
     const deltas = {};
-    const cr = (t) => credit(q.results[t.id]);
+    if (q.modifier === 'mystery' && q.mysteryAs) q = { ...q, modifier: q.mysteryAs };
+    // a follow-up question only counts for the teams that earned it
+    const cr = (t) => (q.eligibleIds && !q.eligibleIds.includes(t.id) ? 0 : credit(q.results[t.id]));
     const totalCredit = teams.reduce((n, t) => n + cr(t), 0);
     let jackpotPaid = 0, jackpotEach = 0;
     for (const t of teams) {
@@ -141,6 +181,9 @@
         case 'wronglose': d = Math.round(v * c - v * (1 - c)); break;
         case 'fastest': d = c > 0 && t.id === q.firstTeamId ? pts(2) : 0; break;
         case 'underdog': d = pts((q.underdogIds || []).includes(t.id) ? 3 : 1); break;
+        case 'rapid': d = pts(2); break;
+        case 'doubledown': d = pts(t.id === q.ownerId ? 2 : 1); break;
+        case 'lonewolf': d = pts(teams.filter((x) => cr(x) > 0).length === 1 ? 3 : 1); break;
         case 'jackpot': {
           // usual points, plus the pot shared by how much each team got right
           if (c > 0) {
@@ -216,6 +259,7 @@
   return {
     WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, TEAM_COLORS, TEAM_NAMES,
     shuffle, buildWheel, randomTeams, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
+    BASE_WHEEL, DRAFT_SLOTS, MYSTERY_OK, draftPool, dealOptions, draftWheel, resolveMystery,
     credit, scoreQuestion, faceoffJackpot, standings,
     SPIN_SPEED, STOP_DURATION, wheelAngle, wheelFinalAngle, wedgeUnderPointer, wheelLanded,
   };

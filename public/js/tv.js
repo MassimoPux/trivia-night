@@ -65,7 +65,7 @@
   function wedgeLegend(wedges) {
     const counts = {};
     wedges.forEach((k) => { counts[k] = (counts[k] || 0) + 1; });
-    return Object.entries(counts).map(([k, n]) => `
+    return Object.entries(counts).filter(([k]) => k !== 'empty').map(([k, n]) => `
       <div class="legend-item" style="--wc:${W(k).color}"><b>${W(k).label}</b><span>${n}×</span><p>${esc(W(k).desc)}</p></div>`).join('');
   }
 
@@ -95,10 +95,26 @@
           <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
           <div class="side">
             <h1 class="round-title">ROUND ${s.round}</h1>
-            ${s.round > 1 ? '<p class="sub warnc">The wheel has changed…</p>' : '<p class="sub">Here is the wheel</p>'}
+            <p class="sub">${G.DRAFT_SLOTS} empty slots… time for the <b>WHEEL DRAFT!</b></p>
             <div class="legend">${wedgeLegend(s.wheel.wedges)}</div>
             ${s.round === 1 ? `<div class="order"><span>Choosing order:</span> ${s.order.map((id) => `<b style="color:${teamById(id).color}">${esc(teamById(id).name)}</b>`).join(' → ')}</div>` : ''}
           </div></div>${scoreStrip()}`;
+      case 'draft': {
+        const d = s.draft;
+        const done = !s.wheel.wedges.includes('empty');
+        const pickerId = done ? null : s.order[(s.round - 1 + d.pick) % (s.order.length || 1)];
+        const p = pickerId && teamById(pickerId);
+        return `${topBar()}<div class="split">
+          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          <div class="side draft">
+            <h1 class="round-title">WHEEL DRAFT</h1>
+            ${done ? '<p class="sub">The wheel is set. Let\'s play!</p>' : `
+            <p class="sub">Pick ${d.pick + 1} of ${G.DRAFT_SLOTS}</p>
+            <h2 class="chooser" style="color:${p.color}">${esc(p.name)}, choose one</h2>
+            <div class="draft-cards">${d.options.map((k, i) => `<div class="draft-card pop" style="--wc:${W(k).color}; color:${isDark(W(k).color) ? '#fff1d6' : '#2a1206'}; animation-delay:${i * 0.12}s"><b>${W(k).label}</b><p>${esc(W(k).desc)}</p></div>`).join('')}</div>`}
+            <div class="draft-picks">${d.picks.map((x) => `<span style="--wc:${W(x.k).color}; --tc:${teamById(x.teamId).color}; color:${isDark(W(x.k).color) ? '#fff1d6' : '#2a1206'}">${W(x.k).label}</span>`).join('')}</div>
+          </div></div>${scoreStrip(pickerId)}`;
+      }
       case 'turn':
       case 'spinning': {
         const c = chooser();
@@ -116,9 +132,10 @@
         const m = s.current.modifier;
         return `${topBar()}<div class="col full">
           <div class="cat-head"><h1 style="color:${c.color}">${esc(c.name)}, pick a category</h1>
-          <div class="mod-chip" style="--wc:${W(m).color}">${W(m).label}</div></div>
+          <div class="mod-chip" style="${chip(m)}">${W(m).label}</div></div>
           <div class="cats">${s.offered.map((cat, i) => {
             const lvl = Math.min(s.heat[cat] || 0, s.settings.heatMaxLevel);
+            if (m === 'blindpick') return `<div class="cat-tile blind heat${lvl} pop" style="animation-delay:${i * 0.15}s">${flames(lvl)}<div class="cat-name">CARD ${i + 1}</div><div class="cat-val">${lvl ? `+${G.heatBonus(lvl, s.settings)} HEAT` : '?'}</div></div>`;
             return `<div class="cat-tile heat${lvl} pop" style="animation-delay:${i * 0.15}s">
               ${flames(lvl)}
               <div class="cat-name">${esc(cat)}</div>
@@ -132,12 +149,12 @@
         return `${topBar()}<div class="qscreen">
           <div class="qhead">
             <div class="qcat">${esc(q.category)}${q.heatLevel ? ` ${flames(q.heatLevel)}` : ''}</div>
-            <div class="mod-chip" style="--wc:${W(m).color}">${W(m).label}</div>
+            <div class="mod-chip" style="${chip(q.isFollowup ? 'followup' : m)}">${q.isFollowup ? 'FOLLOW-UP' : W(m).label}</div>
             <div class="qval">${m === 'jackpot' ? `${q.value} PTS + JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
           </div>
           ${q.question.audio ? `<div class="qtext song"><div>${esc(q.question.question)}</div><div class="eq" id="eq">${'<i></i>'.repeat(9)}</div><div class="clip-note" id="clip-note"></div></div>` : `<div class="qtext">${esc(q.question.question)}</div>`}
           <div class="qfoot">
-            <div class="mod-desc" style="--wc:${W(m).color}">${esc(W(m).desc)}${m === 'underdog' ? ` <b>(${q.underdogIds.map((id) => esc(teamById(id).name)).join(', ')})</b>` : ''}</div>
+            <div class="mod-desc" style="--wc:${W(m).color}">${q.isFollowup ? `Bonus question! Only <b>${q.eligibleIds.map((id) => esc(teamById(id).name)).join(', ')}</b> can score.` : esc(W(m).desc)}${m === 'doubledown' && q.ownerId ? ` <b>(${esc(teamById(q.ownerId).name)})</b>` : ''}${m === 'underdog' ? ` <b>(${q.underdogIds.map((id) => esc(teamById(id).name)).join(', ')})</b>` : ''}</div>
             <div class="timer-ring" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="prog" id="timer-prog"/></svg><span id="timer-num"></span></div>
           </div>
           <div class="boards-up" id="boards-up">BOARDS UP!</div>
@@ -148,7 +165,9 @@
         return `${topBar()}<div class="col full">
           <p class="sub">${esc(q.question.question)}</p>
           <div class="answer pop">${esc(q.question.answer)}${q.question.artist ? `<div class="artist">by ${esc(q.question.artist)}</div>` : ''}</div>
+          ${q.mysteryAs ? `<div class="mystery-reveal pop" style="--wc:${W(q.mysteryAs).color}">MYSTERY WAS… <b>${W(q.mysteryAs).label}!</b></div>` : ''}
           ${q.jackpotPaid ? `<div class="jackpot-win pop">JACKPOT! +${q.jackpotEach} each</div>` : ''}
+          ${q.followupFor ? `<div class="followup-note pop">Follow-up question coming for ${q.followupFor.map((id) => esc(teamById(id).name)).join(', ')}!</div>` : ''}
           <div class="results">${s.teams.map((t, i) => {
             const cr = G.credit(q.results[t.id]);
             const ok = cr > 0;
@@ -249,6 +268,12 @@
   }
 
   // ---- wheel ----
+  const chip = (k) => `--wc:${W(k).color}; color:${isDark(W(k).color) ? '#fff1d6' : '#2a1206'}`;
+  function isDark(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return 0.299 * r + 0.587 * g + 0.114 * b < 150;
+  }
   function drawWheel(angle) {
     const cv = document.getElementById('wheel');
     if (!cv) return;
@@ -268,14 +293,20 @@
       // wedge i spans clockwise from the top
       const a0 = -Math.PI / 2 + i * w, a1 = a0 + w;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a1); ctx.closePath();
-      ctx.fillStyle = W(wedges[i]).color; ctx.fill();
+      ctx.fillStyle = wedges[i] === 'empty' ? '#7a4a2a' : W(wedges[i]).color; ctx.fill();
       ctx.lineWidth = 5; ctx.strokeStyle = '#fff1d6'; ctx.stroke();
+      // drafted wedges get a band in the colour of the team that picked them
+      const owner = (state.wheel.owners || [])[i];
+      const ot = owner && teamById(owner);
+      if (ot && wedges[i] !== 'empty') {
+        ctx.beginPath(); ctx.arc(0, 0, R - 9, a0 + 0.02, a1 - 0.02); ctx.lineWidth = 18; ctx.strokeStyle = ot.color; ctx.stroke();
+      }
       ctx.save();
       ctx.rotate(a0 + w / 2);
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = ['wronglose', 'double'].includes(wedges[i]) ? '#fff1d6' : '#2a1206';
-      ctx.font = '900 46px "Rubik", "Arial Black", sans-serif';
-      ctx.fillText(W(wedges[i]).short, R - 28, 0);
+      ctx.fillStyle = isDark(wedges[i] === 'empty' ? '#7a4a2a' : W(wedges[i]).color) ? '#fff1d6' : '#2a1206';
+      ctx.font = `900 ${n > 9 ? 40 : 46}px "Rubik", "Arial Black", sans-serif`;
+      ctx.fillText(W(wedges[i]).short, R - 34, 0);
       ctx.restore();
     }
     // bulbs
@@ -295,10 +326,10 @@
   }
 
   function wheelFrame(t) {
-    if (!state || !['turn', 'spinning', 'round_intro'].includes(state.phase)) return;
+    if (!state || !['turn', 'spinning', 'round_intro', 'draft'].includes(state.phase)) return;
     const wheel = state.wheel;
     let angle;
-    if (state.phase === 'round_intro') angle = (t / 40) % 360; // slow showcase spin
+    if (state.phase === 'round_intro' || state.phase === 'draft') angle = (t / 40) % 360; // slow showcase spin
     else angle = G.wheelAngle(wheel, net.now());
     drawWheel(angle);
 
@@ -318,7 +349,8 @@
     const el = document.getElementById('wheel-result');
     if (!el || !state.current) return;
     const k = state.current.modifier;
-    el.innerHTML = `<div class="wheel-result pop" style="--wc:${W(k).color}"><b>${W(k).label}</b><p>${esc(W(k).desc)}</p>${k === 'jackpot' ? `<div class="pot-big">${state.jackpot}</div>` : ''}</div>`;
+    const own = state.current.ownerId && k === 'doubledown' ? `<p>Drafted by <b style="color:${teamById(state.current.ownerId).color}">${esc(teamById(state.current.ownerId).name)}</b></p>` : '';
+    el.innerHTML = `<div class="wheel-result pop" style="--wc:${W(k).color}; --wt:${isDark(W(k).color) ? '#fff1d6' : W(k).color}"><b>${W(k).label}</b><p>${esc(W(k).desc)}</p>${own}${k === 'jackpot' ? `<div class="pot-big">${state.jackpot}</div>` : ''}</div>`;
     const hint = document.getElementById('wheel-hint');
     if (hint) hint.innerHTML = 'Now choose your category…';
     if (withSound) {
@@ -342,6 +374,15 @@
     nextTickAt = now + 230 + 770 * f;
   }
 
+  // a time bomb ticks steadily the whole way, so nobody can tell when it will blow
+  function bombTicks(rem) {
+    const now = performance.now();
+    if (rem <= 0) { nextTickAt = 0; return; }
+    if (now < nextTickAt) return;
+    S.clock(tickAlt = !tickAlt);
+    nextTickAt = now + 600;
+  }
+
   // ---- timers ----
   function timers() {
     if (!state) return;
@@ -353,20 +394,23 @@
       const num = document.getElementById('timer-num');
       const prog = document.getElementById('timer-prog');
       const ring = document.getElementById('timer');
-      if (num) num.textContent = t.waitingClip ? '♪' : sec;
+      if (num) num.textContent = t.waitingClip ? '♪' : t.bomb ? (rem > 0 ? '💣' : '💥') : sec;
+      if (ring) ring.classList.toggle('bomb', !!t.bomb);
       if (prog) {
         const C = 2 * Math.PI * 54;
         prog.style.strokeDasharray = C;
-        prog.style.strokeDashoffset = C * (1 - rem / t.total);
+        prog.style.strokeDashoffset = t.bomb ? 0 : C * (1 - rem / t.total);
       }
       if (ring) ring.classList.toggle('urgent', sec <= 5 && sec > 0);
       if (ring) ring.classList.toggle('paused', t.pausedRemaining != null);
       const bu = document.getElementById('boards-up');
       if (bu) bu.classList.toggle('show', rem <= 0);
       // last 10 seconds: clock ticks that speed up
-      if (t.pausedRemaining == null && !t.waitingClip) clockTicks(rem, 10000);
+      if (t.pausedRemaining == null && !t.waitingClip) {
+        if (t.bomb) bombTicks(rem); else clockTicks(rem, 10000);
+      }
       if (sec !== lastBeepSecond) {
-        if (lastBeepSecond !== null && lastBeepSecond > 0 && sec === 0) (t.early ? S.allDone : S.buzzer)();
+        if (lastBeepSecond !== null && lastBeepSecond > 0 && sec === 0) (t.early ? S.allDone : t.bomb ? S.boom : S.buzzer)();
         lastBeepSecond = sec;
       }
     }
@@ -479,9 +523,13 @@
       switch (b.phase) {
         case 'teams': S.whoosh(); break;
         case 'round_intro': S.fanfare(); break;
+        case 'draft': S.bigReveal(); break;
         case 'categories': S.whoosh(); break;
         case 'question': S.reveal(); lastBeepSecond = null; break;
-        case 'reveal': S.drumroll(0.5); setTimeout(() => (b.current.jackpotPaid ? S.jackpot() : S.correct()), 600); break;
+        case 'reveal':
+          if (b.current.mysteryAs) { S.drumroll(1.4); setTimeout(() => (b.current.jackpotPaid ? S.jackpot() : S.bigReveal()), 1500); }
+          else { S.drumroll(0.5); setTimeout(() => (b.current.jackpotPaid ? S.jackpot() : S.correct()), 600); }
+          break;
         case 'scoreboard': S.fanfare(); break;
         case 'faceoff_intro': S.bigReveal(); break;
         case 'faceoff': S.reveal(); lastFoSecond = null; break;
@@ -498,6 +546,7 @@
       }
       if (b.faceoff.locked.length > a.faceoff.locked.length) S.wrong();
     }
+    if (b.phase === 'draft' && a.phase === 'draft' && b.draft.picks.length > a.draft.picks.length) S.reveal();
     if (b.phase === 'tiebreak' && a.phase === 'tiebreak' && b.tiebreak.showAnswer && !a.tiebreak.showAnswer) S.reveal();
     if (a.overlay !== b.overlay && b.overlay) S.whoosh();
   }

@@ -43,7 +43,8 @@
       qInRound: 0,
       heat: {},
       jackpot: G.DEFAULT_SETTINGS.jackpotStart,
-      wheel: { wedges: G.buildWheel(1), startedAt: null, restAngle: 0 },
+      wheel: { wedges: G.draftWheel(), owners: [], startedAt: null, restAngle: 0 },
+      draft: null,
       offered: [],
       asked: [], // questions already shown this game, never repeated
       current: null,
@@ -56,6 +57,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const now = () => net.now();
+  const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 150; };
   const teamById = (s, id) => s.teams.find((t) => t.id === id);
   const chooser = (s) => teamById(s, s.order[s.turnIndex % Math.max(1, s.order.length)]);
 
@@ -130,9 +132,19 @@
   }
   // a song clip's timer waits until the host first plays the clip
   function newTimer(s, q) {
-    const total = s.settings.answerSeconds * 1000;
+    const mod = s.current && s.current.modifier;
+    if (mod === 'timebomb' && !(q && q.audio)) {
+      // secret fuse: somewhere between 15 and 45 seconds
+      const total = (15 + Math.floor(Math.random() * 31)) * 1000;
+      return { endsAt: now() + total, pausedRemaining: null, total, bomb: true };
+    }
+    const total = (mod === 'rapid' ? 15 : s.settings.answerSeconds) * 1000;
     if (q && q.audio) return { endsAt: null, pausedRemaining: total, total, waitingClip: true };
     return { endsAt: now() + total, pausedRemaining: null, total };
+  }
+  // every hot category gets one more flame
+  function heatWave(s) {
+    for (const c of Object.keys(s.heat)) if (s.heat[c] > 0) s.heat[c] = Math.min(s.heat[c] + 1, s.settings.heatMaxLevel);
   }
   function markUsed(id) {
     if (!id) return;
@@ -184,21 +196,52 @@
         s.turnIndex = 0; s.round = 1; s.qInRound = 0; s.heat = {};
         s.teams.forEach((t) => { t.score = 0; });
         s.jackpot = s.settings.jackpotStart;
-        s.wheel = { wedges: G.buildWheel(1), startedAt: null, restAngle: 0 };
+        s.wheel = { wedges: G.draftWheel(), owners: [], startedAt: null, restAngle: 0 };
+        s.draft = null;
         s.phase = 'round_intro';
       });
     },
+    startDraft() {
+      act((s) => {
+        s.draft = { pick: 0, picks: [], options: G.dealOptions(s.round) };
+        s.phase = 'draft';
+      });
+    },
+    draftPicker(s) {
+      const n = s.order.length || 1;
+      return s.order[(s.round - 1 + s.draft.pick) % n];
+    },
+    draftPick(k) {
+      act((s) => {
+        const d = s.draft;
+        const idx = s.wheel.wedges.indexOf('empty');
+        if (idx < 0 || !d) return;
+        const teamId = A.draftPicker(s);
+        s.wheel.wedges[idx] = k;
+        s.wheel.owners = s.wheel.owners || [];
+        s.wheel.owners[idx] = teamId;
+        d.picks.push({ k, teamId });
+        d.pick += 1;
+        d.options = s.wheel.wedges.includes('empty') ? G.dealOptions(s.round) : [];
+      });
+      fx('reveal');
+    },
+    redeal() {
+      act((s) => { s.draft.options = G.dealOptions(s.round); }, { undoable: false });
+    },
     toTurn() {
       act((s) => {
+        // any slot not drafted becomes a Normal wedge
+        s.wheel.wedges = s.wheel.wedges.map((k) => (k === 'empty' ? 'normal' : k));
         s.phase = 'turn';
         s.current = null;
         s.offered = [];
-        s.wheel = { wedges: s.wheel.wedges, startedAt: null, restAngle: s.wheel.restAngle || 0 };
+        s.wheel = { wedges: s.wheel.wedges, owners: s.wheel.owners || [], startedAt: null, restAngle: s.wheel.restAngle || 0 };
       });
     },
     spin() {
       act((s) => {
-        s.wheel = { wedges: s.wheel.wedges, startedAt: now(), stopAt: null, baseAngle: s.wheel.restAngle || 0, restAngle: s.wheel.restAngle || 0, spinId: Math.random() };
+        s.wheel = { wedges: s.wheel.wedges, owners: s.wheel.owners || [], startedAt: now(), stopAt: null, baseAngle: s.wheel.restAngle || 0, restAngle: s.wheel.restAngle || 0, spinId: Math.random() };
         s.phase = 'spinning';
       }, { undoable: false });
     },
@@ -209,12 +252,14 @@
         w.resultIndex = Math.floor(Math.random() * w.wedges.length);
         w.jitter = Math.random() * 2 - 1;
         w.restAngle = G.wheelFinalAngle(w) % 360;
-        s.current = { modifier: w.wedges[w.resultIndex], chooserId: chooser(s).id };
+        s.current = { modifier: w.wedges[w.resultIndex], chooserId: chooser(s).id, ownerId: (w.owners || [])[w.resultIndex] || null };
       }, { undoable: false });
     },
     showCategories() {
       act((s) => {
         if (s.current.modifier !== 'jackpot') s.jackpot += s.settings.jackpotGrowth;
+        if (s.current.modifier === 'potboost') s.jackpot += 20;
+        if (s.current.modifier === 'heatwave') heatWave(s);
         // only categories with a question not yet asked this game
         const cats = categories().filter((c) => availableIn(c).length);
         const atLevel = cats.filter((c) => freshAtLevel(c));
@@ -325,15 +370,46 @@
       }
       markUsed(c.question.id);
       act((s) => {
+        const c = s.current;
+        if (c.modifier === 'mystery') {
+          c.mysteryAs = G.resolveMystery(s.wheel.wedges);
+          if (c.mysteryAs === 'doubledown') {
+            const i = s.wheel.wedges.indexOf('doubledown');
+            c.ownerId = (s.wheel.owners || [])[i] || null;
+          }
+        }
+        const eff = c.mysteryAs || c.modifier;
         const r = G.scoreQuestion(s.current, s.teams, s.jackpot);
         s.current.deltas = r.deltas;
         s.current.jackpotPaid = r.jackpotPaid;
         s.current.jackpotEach = r.jackpotEach;
         s.teams.forEach((t) => { t.score += r.deltas[t.id] || 0; });
         if (r.jackpotPaid) s.jackpot = s.settings.jackpotStart;
+        if (c.modifier === 'mystery' && eff === 'potboost') s.jackpot += 20;
+        if (c.modifier === 'mystery' && eff === 'heatwave') heatWave(s);
+        c.followupFor = null;
+        if (eff === 'followup' && !c.isFollowup) {
+          const ids = s.teams.filter((t) => G.credit(c.results[t.id]) > 0).map((t) => t.id);
+          if (ids.length) c.followupFor = ids;
+        }
         s.timer = null;
         s.phase = 'reveal';
         s.revealedAt = now();
+      });
+    },
+    startFollowup() {
+      const c = state.current;
+      const q = pickQuestion('main', c.category) || pickQuestion('main');
+      if (!q) return toast('No questions left');
+      act((s) => {
+        s.asked = (s.asked || []).concat(q.key);
+        s.current = {
+          modifier: 'normal', chooserId: c.chooserId, category: q.category, heatLevel: 0,
+          value: 10, question: q, results: {}, firstTeamId: null, underdogIds: [],
+          eligibleIds: c.followupFor, isFollowup: true, clip: null,
+        };
+        s.timer = newTimer(s, q);
+        s.phase = 'question';
       });
     },
     nextQuestion() {
@@ -345,7 +421,7 @@
         } else {
           s.phase = 'turn';
           s.current = null;
-          s.wheel = { wedges: s.wheel.wedges, startedAt: null, restAngle: s.wheel.restAngle || 0 };
+          s.wheel = { wedges: s.wheel.wedges, owners: s.wheel.owners || [], startedAt: null, restAngle: s.wheel.restAngle || 0 };
         }
       });
     },
@@ -353,7 +429,8 @@
       act((s) => {
         if (s.round < s.settings.rounds) {
           s.round += 1; s.qInRound = 0;
-          s.wheel = { wedges: G.buildWheel(s.round), startedAt: null, restAngle: 0 };
+          s.wheel = { wedges: G.draftWheel(), owners: [], startedAt: null, restAngle: 0 };
+          s.draft = null;
           s.phase = 'round_intro';
         } else {
           s.faceoff = { nominees: {}, correct: {}, locked: [], q: null };
@@ -560,6 +637,9 @@
       const r = c.results[t.id];
       const first = c.firstTeamId === t.id;
       const under = c.modifier === 'underdog' && (c.underdogIds || []).includes(t.id);
+      if (c.eligibleIds && !c.eligibleIds.includes(t.id)) {
+        return `<div class="mark-row locked" style="--tc:${t.color}"><span class="mname">${esc(t.name)} <em>sitting out</em></span></div>`;
+      }
       return `
         <div class="mark-row" style="--tc:${t.color}">
           <span class="mname">${esc(t.name)}${under ? ' <em>underdog</em>' : ''}</span>
@@ -611,7 +691,21 @@
           <h2>Round ${s.round}</h2>
           <p class="muted">The TV is showing this round's wheel. Questions this round: <b>${roundLevels().join(' & ')}</b>.</p>
           <div class="wedge-list">${Object.entries(countWedges(s.wheel.wedges)).map(([k, n]) => `<span style="--wc:${W(k).color}">${W(k).label} ×${n}</span>`).join('')}</div>
-          <button class="primary big" data-a="toTurn">Start round ${s.round}</button>`;
+          <p>First, the teams draft ${G.DRAFT_SLOTS} wedges onto the wheel.</p>
+          <button class="primary big" data-a="startDraft">Start the wheel draft</button>
+          <button class="ghost" data-a="toTurn">Skip the draft (empty slots become Normal)</button>`;
+      case 'draft': {
+        const d = s.draft;
+        const done = !s.wheel.wedges.includes('empty');
+        const picker = done ? null : teamById(s, A.draftPicker(s));
+        return `
+          <h2>Wheel draft · round ${s.round}</h2>
+          <div class="wedge-list">${d.picks.map((p) => `<span style="--wc:${W(p.k).color}">${W(p.k).label} <small>(${esc(teamById(s, p.teamId).name)})</small></span>`).join('') || '<span class="muted">No picks yet</span>'}</div>
+          ${done ? `<p>The wheel is full!</p><button class="primary big" data-a="toTurn">Start round ${s.round}</button>` : `
+          <h3 style="color:${picker.color}">${esc(picker.name)} pick ${d.pick + 1} of ${G.DRAFT_SLOTS}</h3>
+          ${d.options.map((k) => `<button class="cat big draftopt" style="--wc:${W(k).color}" data-a="draftPick" data-k="${k}">${W(k).label}<small>${esc(W(k).desc)}</small></button>`).join('')}
+          <button class="ghost" data-a="redeal">🔀 Deal different options</button>`}`;
+      }
       case 'turn':
         return `
           <h2 style="color:${chooser(s).color}">${esc(chooser(s).name)}</h2>
@@ -628,22 +722,23 @@
         const k = s.current.modifier;
         return `
           <h2>The wheel is slowing…</h2>
-          <div class="result-chip" style="--wc:${W(k).color}">${landed ? W(k).label : '…'}</div>
+          <div class="result-chip" style="--wc:${W(k).color}; color:${dark(W(k).color) ? '#fff' : '#111'}">${landed ? W(k).label : '…'}</div>
           <p class="muted" data-wheel-status>${landed ? esc(W(k).desc) : 'Wait for it to land on the TV'}</p>
           <button class="primary big" data-a="showCategories" ${landed ? '' : 'disabled'} data-needs-landed>Show categories</button>`;
       }
       case 'categories':
         return `
           <h2 style="color:${chooser(s).color}">${esc(chooser(s).name)} choose…</h2>
-          <div class="result-chip small" style="--wc:${W(s.current.modifier).color}">${W(s.current.modifier).label}</div>
-          ${s.offered.map((c) => {
+          <div class="result-chip small" style="--wc:${W(s.current.modifier).color}; color:${dark(W(s.current.modifier).color) ? '#fff' : '#111'}">${W(s.current.modifier).label}</div>
+          ${s.current.modifier === 'blindpick' ? '<p class="muted">Blind pick: the TV shows cards 1, 2, 3 face down. Tap the card number they call.</p>' : ''}
+          ${s.offered.map((c, i) => {
             const lvl = Math.min(s.heat[c] || 0, s.settings.heatMaxLevel);
-            return `<button class="cat big" data-a="choose" data-cat="${esc(c)}">${esc(c)}<span class="heat">${'🔥'.repeat(lvl)}${lvl ? ` +${G.heatBonus(lvl, s.settings)}` : ''}</span></button>`;
+            return `<button class="cat big" data-a="choose" data-cat="${esc(c)}">${s.current.modifier === 'blindpick' ? `Card ${i + 1} · ` : ''}${esc(c)}<span class="heat">${'🔥'.repeat(lvl)}${lvl ? ` +${G.heatBonus(lvl, s.settings)}` : ''}</span></button>`;
           }).join('')}`;
       case 'question': {
         const c = s.current;
         return `
-          <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}">${W(c.modifier).label}</span><span>${c.modifier === 'jackpot' ? `${c.value} pts + pot ${s.jackpot}` : `${c.value} pts`}</span></div>
+          <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}; color:${dark(W(c.modifier).color) ? '#fff' : '#111'}">${c.isFollowup ? 'Follow-up' : W(c.modifier).label}${c.ownerId && c.modifier === 'doubledown' ? ` · ${esc(teamById(s, c.ownerId).name)}` : ''}</span><span>${c.modifier === 'jackpot' ? `${c.value} pts + pot ${s.jackpot}` : `${c.value} pts`}</span></div>
           <div class="qbox">${esc(c.question.question)}</div>
           <button class="ghost newq" data-a="swap">🔄 New question <small>(same category)</small></button>
           ${c.question.audio ? `<button class="primary big" data-a="playClip">${c.clip ? '↻ Play clip again' : '▶ Play clip on TV'}</button>
@@ -670,7 +765,9 @@
           <h2>Answer: ${esc(c.question.answer)}${c.question.artist ? ` <small>by ${esc(c.question.artist)}</small>` : ''}</h2>
           <div class="deltas">${s.teams.map((t) => `<div style="--tc:${t.color}"><span>${esc(t.name)}</span><b class="${c.deltas[t.id] < 0 ? 'neg' : ''}">${fmt(c.deltas[t.id])}</b></div>`).join('')}</div>
           ${c.jackpotPaid ? `<p class="gold">Jackpot of ${c.jackpotPaid} paid out!</p>` : ''}
-          <button class="primary big" data-a="nextQuestion">${last ? 'End of round → scoreboard' : 'Next question'}</button>
+          ${c.mysteryAs ? `<p class="gold">Mystery was: ${W(c.mysteryAs).label}</p>` : ''}
+          ${c.followupFor ? `<button class="primary big" data-a="startFollowup">Follow-up question (+10) for ${c.followupFor.map((id) => esc(teamById(s, id).name)).join(', ')}</button>` : ''}
+          <button class="${c.followupFor ? 'ghost' : 'primary big'}" data-a="nextQuestion">${last ? 'End of round → scoreboard' : 'Next question'}</button>
           <button class="ghost" data-a="undo">↶ Undo scoring (fix a mark)</button>`;
       }
       case 'scoreboard':
@@ -793,6 +890,10 @@
       case 'backToLobby': A.backToLobby(); break;
       case 'lockTeams': A.lockTeams(); break;
       case 'toTurn': A.toTurn(); break;
+      case 'startDraft': A.startDraft(); break;
+      case 'draftPick': A.draftPick(b.dataset.k); break;
+      case 'redeal': A.redeal(); break;
+      case 'startFollowup': A.startFollowup(); break;
       case 'spin': A.spin(); break;
       case 'stop': A.stop(); break;
       case 'showCategories': A.showCategories(); break;

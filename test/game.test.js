@@ -93,3 +93,36 @@ test('song questions: half points for the song, half for the artist', () => {
   const j = G.scoreQuestion({ ...q, modifier: 'jackpot' }, teams, 30);
   assert.equal(j.deltas.a, 30); assert.equal(j.deltas.b, 15); assert.equal(j.jackpotPaid, 30);
 });
+
+test('draft wheel: base wedges with empty slots between, pool grows after round 1', () => {
+  const w = G.draftWheel();
+  assert.equal(w.length, G.BASE_WHEEL.length + G.DRAFT_SLOTS);
+  assert.equal(w.filter((k) => k === 'empty').length, G.DRAFT_SLOTS);
+  assert.ok(!G.draftPool(1).includes('wronglose'));
+  assert.ok(G.draftPool(2).includes('wronglose') && G.draftPool(2).includes('triple'));
+  const opts = G.dealOptions(1);
+  assert.equal(new Set(opts).size, 3);
+  for (const k of G.draftPool(2)) assert.ok(G.WEDGES[k], k);
+});
+
+test('new wedges score correctly', () => {
+  const teams = [{ id: 'a', score: 0 }, { id: 'b', score: 0 }, { id: 'c', score: 0 }];
+  const base = { value: 10, results: { a: true, b: true, c: false } };
+  assert.deepEqual(G.scoreQuestion({ ...base, modifier: 'rapid' }, teams, 20).deltas, { a: 20, b: 20, c: 0 });
+  assert.deepEqual(G.scoreQuestion({ ...base, modifier: 'doubledown', ownerId: 'b' }, teams, 20).deltas, { a: 10, b: 20, c: 0 });
+  assert.deepEqual(G.scoreQuestion({ ...base, modifier: 'lonewolf' }, teams, 20).deltas, { a: 10, b: 10, c: 0 });
+  assert.deepEqual(G.scoreQuestion({ ...base, modifier: 'lonewolf', results: { a: true } }, teams, 20).deltas, { a: 30, b: 0, c: 0 });
+  for (const k of ['potboost', 'heatwave', 'blindpick', 'followup', 'timebomb']) {
+    assert.deepEqual(G.scoreQuestion({ ...base, modifier: k }, teams, 20).deltas, { a: 10, b: 10, c: 0 }, k);
+  }
+  // mystery scores as whatever it turned into
+  assert.deepEqual(G.scoreQuestion({ ...base, modifier: 'mystery', mysteryAs: 'double' }, teams, 20).deltas, { a: 20, b: 20, c: 0 });
+  // follow-up: only eligible teams can score
+  assert.deepEqual(G.scoreQuestion({ ...base, modifier: 'normal', results: { a: true, c: true }, eligibleIds: ['a', 'b'] }, teams, 20).deltas, { a: 10, b: 0, c: 0 });
+});
+
+test('mystery only becomes effects that work after the answers, and only ones on the wheel', () => {
+  const wheel = ['normal', 'fastest', 'rapid', 'mystery', 'triple', 'wronglose', 'timebomb', 'blindpick'];
+  for (let i = 0; i < 50; i++) assert.equal(G.resolveMystery(wheel), 'triple');
+  assert.equal(G.resolveMystery(['normal', 'mystery', 'fastest']), 'double');
+});
