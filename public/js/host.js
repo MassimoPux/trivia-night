@@ -10,10 +10,13 @@
   const LS_USED = 'swt_used';
   const LS_PIN = 'swt_pin';
   const LS_PLAYERS = 'swt_players';
+  const LS_OFFCATS = 'swt_offcats'; // categories the host switched off (kept between games)
 
   let state = load(LS_STATE) || freshState();
   let history = load(LS_HISTORY) || [];
   let used = new Set(load(LS_USED) || []);
+  let offCats = new Set(load(LS_OFFCATS) || []);
+  let catsOpen = false;
   let questions = [];
   let tvCount = 0;
   let connStatus = 'connecting';
@@ -97,9 +100,38 @@
   function fx(name) { net.send({ type: 'fx', fx: name }); }
 
   // ---- questions ----
-  const mainQs = () => questions.filter((q) => q.type === 'main');
+  const allMainQs = () => questions.filter((q) => q.type === 'main');
+  const mainQs = () => allMainQs().filter((q) => !offCats.has(q.category));
+  function allCategories() {
+    return [...new Set(allMainQs().map((q) => q.category))];
+  }
   function categories() {
-    return [...new Set(mainQs().map((q) => q.category))];
+    return allCategories().filter((c) => !offCats.has(c));
+  }
+  function toggleCat(c) {
+    if (offCats.has(c)) offCats.delete(c);
+    else if (categories().length <= 3) return toast('Keep at least 3 categories on');
+    else offCats.add(c);
+    save(LS_OFFCATS, [...offCats]);
+    render();
+  }
+  function allCats(on) {
+    offCats = on ? new Set() : new Set(allCategories().slice(3));
+    save(LS_OFFCATS, [...offCats]);
+    render();
+  }
+  function categoryPicker() {
+    const all = allCategories();
+    if (!all.length) return '';
+    const count = (c) => allMainQs().filter((q) => q.category === c).length;
+    return `
+      <div class="catpick">
+        <button class="ghost" data-a="catsOpen">🗂️ Categories: <b>${categories().length} of ${all.length} on</b> ${catsOpen ? '▲' : '▼'}</button>
+        ${catsOpen ? `
+        <p class="muted">Tap a category to switch it on or off for this game.</p>
+        <div class="catgrid">${all.map((c) => `<button class="cattog ${offCats.has(c) ? 'off' : 'on'}" data-a="toggleCat" data-cat="${esc(c)}">${offCats.has(c) ? '✗' : '✓'} ${esc(c)} <small>${count(c)}</small></button>`).join('')}</div>
+        <div class="row"><button data-a="allCats" data-on="1">All on</button></div>` : ''}
+      </div>`;
   }
   function roundLevels() {
     return G.levelsForRound(state.round, state.settings.rounds);
@@ -119,7 +151,7 @@
     return unusedIn(cat).filter((q) => lv.includes(q.difficulty || 'Medium')).length;
   }
   function pickQuestion(type, cat, exceptId, asked) {
-    const pool = questions.filter((q) => q.type === type && (!cat || q.category === cat) && q.id !== exceptId)
+    const pool = questions.filter((q) => q.type === type && (!cat || q.category === cat) && q.id !== exceptId && !(type === 'main' && offCats.has(q.category)))
       .filter(notAsked(asked || state.asked));
     const fresh = pool.filter((q) => !used.has(q.id));
     let list = fresh.length ? fresh : pool;
@@ -672,7 +704,8 @@
           <label class="lbl">Number of teams</label>
           <div class="seg">${[2, 3, 4, 5, 6].map((n) => `<button class="${draftTeamCount === n ? 'on' : ''}" data-a="teamCount" data-n="${n}">${n}</button>`).join('')}</div>
           <button class="primary big" data-a="makeTeams">🎲 Randomise teams</button>
-          <p class="muted">${questions.length ? `${mainQs().length} questions in ${categories().length} categories loaded.` : 'Loading questions…'}</p>`;
+          <p class="muted">${questions.length ? `${mainQs().length} questions in ${categories().length} categories loaded.` : 'Loading questions…'}</p>
+          ${categoryPicker()}`;
       case 'teams':
         return `
           <h2>Teams</h2>
@@ -686,6 +719,7 @@
             <button data-a="reshuffle">🔀 Re-shuffle</button>
             <button data-a="newNames">🏷️ New names</button>
           </div>
+          ${categoryPicker()}
           <button class="ghost" data-a="backToLobby">← Edit players</button>
           <button class="primary big" data-a="lockTeams">Lock teams &amp; start</button>`;
       case 'round_intro':
@@ -919,6 +953,9 @@
       case 'toFinal': A.toFinal(); break;
       case 'tbAnswer': A.tiebreakAnswer(); break;
       case 'tbWinner': A.tiebreakWinner(id); break;
+      case 'catsOpen': catsOpen = !catsOpen; render(); break;
+      case 'toggleCat': toggleCat(b.dataset.cat); break;
+      case 'allCats': allCats(true); break;
       case 'newGame': menuOpen = false; A.newGame(); break;
       case 'resetEverything': menuOpen = false; A.resetEverything(); break;
       case 'resetUsed': A.resetUsed(); break;

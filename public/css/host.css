@@ -101,3 +101,11 @@ textarea, input { width: 100%; font: inherit; color: var(--text); background: va
 .newq { width: 100%; margin: 4px 0 10px; }
 .draftopt { display: block; text-align: left; border-left: 10px solid var(--wc); }
 .draftopt small { display: block; font-size: .85rem; font-weight: 400; opacity: .8; margin-top: 4px; }
+
+.catpick { margin: 14px 0; }
+.catpick > button { width: 100%; }
+.catgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.cattog { min-height: 44px; padding: 6px 8px; font-size: .9rem; text-align: left; border-radius: 10px; }
+.cattog small { opacity: .6; margin-left: 4px; }
+.cattog.on { border-color: var(--cyan); color: var(--cyan); }
+.cattog.off { opacity: .45; text-decoration: line-through; }
