@@ -71,6 +71,18 @@
     correct() { tone(880, 0, 0.12, { type: 'triangle', vol: 0.25 }); tone(1318, 0.1, 0.3, { type: 'triangle', vol: 0.25 }); },
     wrong() { tone(160, 0, 0.4, { type: 'square', vol: 0.12 }); },
     buzzer() { tone(110, 0, 1.0, { type: 'sawtooth', vol: 0.25 }); tone(116, 0, 1.0, { type: 'sawtooth', vol: 0.2 }); },
+    // clock tick-tock: a short woody click, alternating pitch
+    clock(alt) {
+      tone(alt ? 1500 : 1900, 0, 0.035, { type: 'square', vol: 0.09 });
+      tone(alt ? 750 : 950, 0, 0.06, { type: 'triangle', vol: 0.22 });
+      noise(0, 0.025, 0.12);
+    },
+    // everyone finished early: bright happy chime
+    allDone() {
+      notes(659, [0, 4, 7, 12]).forEach((f, i) => tone(f, i * 0.08, 0.3, { type: 'triangle', vol: 0.22 }));
+      tone(1318, 0.32, 0.7, { type: 'sine', vol: 0.2 });
+      tone(1976, 0.4, 0.6, { type: 'sine', vol: 0.08 });
+    },
     beep() { tone(1000, 0, 0.12, { type: 'sine', vol: 0.25 }); },
     flame() { noise(0, 0.4, 0.1); tone(300, 0, 0.4, { type: 'sawtooth', vol: 0.05, slideTo: 900 }); },
     drumroll(sec = 1.5) { for (let i = 0; i < sec * 20; i++) noise(i * 0.05, 0.05, 0.05 + 0.1 * (i / (sec * 20))); },

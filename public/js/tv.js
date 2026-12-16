@@ -15,6 +15,8 @@
   let landedKey = null;
   let lastBeepSecond = null;
   let lastFoSecond = null;
+  let nextTickAt = 0;
+  let tickAlt = false;
   let renderedKey = '';
   let clipAudio = null;
   let playedClipKey = null;
@@ -328,6 +330,18 @@
     }
   }
 
+  // ---- ticking clock ----
+  // Ticks start once `rem` drops under `window` ms, one per second at first,
+  // speeding up to about four per second at the end.
+  function clockTicks(rem, window) {
+    const now = performance.now();
+    if (rem <= 0 || rem > window) { nextTickAt = 0; return; }
+    if (now < nextTickAt) return;
+    const f = rem / window; // 1 at the start, 0 at the end
+    S.clock(tickAlt = !tickAlt);
+    nextTickAt = now + 230 + 770 * f;
+  }
+
   // ---- timers ----
   function timers() {
     if (!state) return;
@@ -349,9 +363,10 @@
       if (ring) ring.classList.toggle('paused', t.pausedRemaining != null);
       const bu = document.getElementById('boards-up');
       if (bu) bu.classList.toggle('show', rem <= 0);
+      // last 10 seconds: clock ticks that speed up
+      if (t.pausedRemaining == null && !t.waitingClip) clockTicks(rem, 10000);
       if (sec !== lastBeepSecond) {
-        if (lastBeepSecond !== null && sec <= 5 && sec > 0 && t.pausedRemaining == null) S.beep();
-        if (lastBeepSecond !== null && lastBeepSecond > 0 && sec === 0) S.buzzer();
+        if (lastBeepSecond !== null && lastBeepSecond > 0 && sec === 0) (t.early ? S.allDone : S.buzzer)();
         lastBeepSecond = sec;
       }
     }
@@ -363,8 +378,9 @@
         el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
         el.classList.toggle('urgent', sec <= 10);
       }
+      // last quarter of the face-off: ticking that speeds up
+      clockTicks(rem, state.settings.faceoffSeconds * 1000 / 4);
       if (sec !== lastFoSecond) {
-        if (lastFoSecond !== null && sec <= 10 && sec > 0) S.tick();
         if (lastFoSecond !== null && lastFoSecond > 0 && sec === 0) S.buzzer();
         lastFoSecond = sec;
       }
@@ -372,8 +388,8 @@
   }
 
   function loop(t) {
-    wheelFrame(t);
-    timers();
+    // never let one bad frame stop the animation loop
+    try { wheelFrame(t); timers(); } catch (e) { console.error(e); }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
@@ -440,18 +456,21 @@
     if (!state) { screenEl.innerHTML = view.call(null) || ''; return; }
     const key = keyFor(state);
     if (key !== renderedKey) {
-      renderedKey = key;
+      let html;
+      try { html = view(); } catch (e) { console.error('render failed', e); html = null; }
+      // if drawing failed, keep the key unset so the next update tries again
+      renderedKey = html == null ? '' : key;
       screenEl.className = 'phase-' + state.phase;
-      screenEl.innerHTML = view();
+      if (html != null) screenEl.innerHTML = html;
       if (state.phase === 'final') confetti();
       if (state.phase === 'spinning' && G.wheelLanded(state.wheel, net.now())) {
         landedKey = `${state.wheel.spinId}|${state.wheel.stopAt}`;
         showWheelResult(false);
       }
     }
-    overlay();
-    cues(prev, state);
-    playClip();
+    for (const f of [overlay, () => cues(prev, state), playClip]) {
+      try { f(); } catch (e) { console.error(e); }
+    }
   }
 
   function cues(a, b) {
@@ -475,7 +494,7 @@
     if (b.phase === 'spinning' && (a.phase !== 'spinning' || a.wheel.spinId !== b.wheel.spinId)) { S.whoosh(); lastWedgeIdx = null; }
     if (b.phase === 'faceoff' && a.phase === 'faceoff') {
       if ((b.faceoff.last && b.faceoff.last.at) !== (a.faceoff.last && a.faceoff.last.at)) {
-        if (b.faceoff.last.teamId) S.correct(); else S.whoosh();
+        if (b.faceoff.last && b.faceoff.last.teamId) S.correct(); else if (b.faceoff.last) S.whoosh();
       }
       if (b.faceoff.locked.length > a.faceoff.locked.length) S.wrong();
     }

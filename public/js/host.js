@@ -289,7 +289,13 @@
       }, { undoable: false });
     },
     endTimer() {
-      act((s) => { s.timer.endsAt = now(); s.timer.pausedRemaining = null; s.timer.waitingClip = false; }, { undoable: false });
+      act((s) => {
+        const t = s.timer;
+        // ended before time ran out: everyone finished, so the TV plays a happy sound
+        const left = t.waitingClip ? t.total : t.pausedRemaining != null ? t.pausedRemaining : t.endsAt - now();
+        t.early = left > 1000;
+        t.endsAt = now(); t.pausedRemaining = null; t.waitingClip = false;
+      }, { undoable: false });
     },
     mark(teamId, val) {
       act((s) => {

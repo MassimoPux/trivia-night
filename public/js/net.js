@@ -10,8 +10,9 @@
       this.ws = null;
       this.connected = false;
       this.retry = 500;
+      this.lastSeen = Date.now();
       this.connect();
-      setInterval(() => this.ping(), 4000);
+      setInterval(() => this.watchdog(), 4000);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && !this.connected) this.connect();
       });
@@ -32,6 +33,8 @@
       const ws = new WebSocket(this.url());
       this.ws = ws;
       ws.onopen = () => {
+        if (ws !== this.ws) return;
+        this.lastSeen = Date.now();
         this.connected = true;
         this.retry = 500;
         this.bestRtt = Infinity;
@@ -40,6 +43,8 @@
         this.status('connected');
       };
       ws.onmessage = (ev) => {
+        if (ws !== this.ws) return;
+        this.lastSeen = Date.now();
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
         const h = this.handlers;
@@ -65,6 +70,7 @@
         }
       };
       ws.onclose = () => {
+        if (ws !== this.ws) return; // an old connection we already replaced
         this.connected = false;
         this.status('disconnected');
         setTimeout(() => this.connect(), this.retry);
@@ -79,6 +85,21 @@
     }
 
     ping() { this.send({ type: 'ping', clientSent: Date.now() }); }
+
+    // A connection can die without ever closing (Wi-Fi blip, laptop sleep).
+    // We ping every 4s; if nothing has come back for 10s, start a fresh one.
+    watchdog() {
+      if (this.ws && this.ws.readyState === 1 && Date.now() - this.lastSeen > 10000) {
+        const old = this.ws;
+        this.ws = null;
+        this.connected = false;
+        try { old.close(); } catch {}
+        this.status('disconnected');
+        this.connect();
+        return;
+      }
+      this.ping();
+    }
   }
   window.Net = Net;
 })();
