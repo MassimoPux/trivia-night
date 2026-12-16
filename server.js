@@ -14,6 +14,18 @@ const { parseQuestionsCsv } = require('./lib/questions');
 const PORT = process.env.PORT || 3000;
 const HOST_PIN = (process.env.HOST_PIN || '').trim();
 const PUBLIC_DIR = path.join(__dirname, 'public');
+// Fingerprint of the app's code; pages reload themselves when it changes.
+const BUILD = (() => {
+  const h = require('crypto').createHash('md5');
+  for (const dir of ['', 'js', 'css']) {
+    const d = path.join(PUBLIC_DIR, dir);
+    for (const f of fs.readdirSync(d).sort()) {
+      const fp = path.join(d, f);
+      if (fs.statSync(fp).isFile()) h.update(f).update(fs.readFileSync(fp));
+    }
+  }
+  return h.digest('hex').slice(0, 10);
+})();
 const QUESTIONS_FILE = process.env.QUESTIONS_FILE || path.join(__dirname, 'questions.csv');
 
 let gameState = null; // latest state sent by the host
@@ -131,10 +143,10 @@ wss.on('connection', (ws) => {
             return send(ws, { type: 'auth_error', message: 'Wrong host PIN' });
           }
           ws.role = 'host';
-          send(ws, { type: 'welcome', serverNow: Date.now(), state: gameState, questions, pinRequired: !!HOST_PIN });
+          send(ws, { type: 'welcome', build: BUILD, serverNow: Date.now(), state: gameState, questions, pinRequired: !!HOST_PIN });
         } else {
           ws.role = 'tv';
-          send(ws, { type: 'welcome', serverNow: Date.now(), state: gameState });
+          send(ws, { type: 'welcome', build: BUILD, serverNow: Date.now(), state: gameState });
         }
         announcePresence();
         break;

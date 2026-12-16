@@ -51,6 +51,10 @@
         switch (msg.type) {
           case 'welcome':
             if (msg.serverNow && this.bestRtt === Infinity) this.offset = msg.serverNow - Date.now();
+            // A new version of the app was deployed while this page was open:
+            // reload so the phone and TV never run old code (game state is kept).
+            if (msg.build && this.build && msg.build !== this.build) { location.reload(); return; }
+            if (msg.build) this.build = msg.build;
             h.onWelcome && h.onWelcome(msg);
             break;
           case 'state': h.onState && h.onState(msg.state); break;

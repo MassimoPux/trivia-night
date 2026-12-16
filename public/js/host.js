@@ -203,6 +203,8 @@
     },
     startDraft() {
       act((s) => {
+        // a wheel made by an older version has no empty slots: rebuild it
+        if (!s.wheel.wedges.includes('empty')) s.wheel = { wedges: G.draftWheel(s.round), owners: [], startedAt: null, restAngle: s.wheel.restAngle || 0 };
         s.draft = { pick: 0, picks: [], options: G.dealOptions(s.round) };
         s.phase = 'draft';
       });
