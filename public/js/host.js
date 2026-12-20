@@ -54,6 +54,11 @@
       faceoff: null,
       overlay: null,
       final: null,
+      paused: null, // { at, timerWasRunning } while the TV shows the break screen
+      log: [], // one entry per scored question, for the end-of-night awards
+      roundStart: null, // scores at the start of the round, for the scoreboard arrows
+      rulesSlide: 0,
+      awards: null,
     };
   }
 
@@ -162,6 +167,16 @@
     if (q.audio) Object.assign(out, { audio: q.audio, duration: q.duration, artist: q.artist || '' });
     return out;
   }
+  // warm-up question: an easy one, never a song clip
+  function pickPractice() {
+    const pool = mainQs().filter((q) => !q.audio).filter(notAsked(state.asked));
+    const fresh = pool.filter((q) => !used.has(q.id));
+    let list = fresh.length ? fresh : pool;
+    if (!list.length) return null;
+    list = G.rankByLevel(list, ['Easy']);
+    const q = list[Math.floor(Math.random() * list.length)];
+    return { id: q.id, question: q.question, answer: q.answer, category: q.category, difficulty: q.difficulty || '', reused: !fresh.length, key: askKey(q) };
+  }
   // a song clip's timer waits until the host first plays the clip
   function newTimer(s, q) {
     const mod = s.current && s.current.modifier;
@@ -230,8 +245,31 @@
         s.jackpot = s.settings.jackpotStart;
         s.wheel = { wedges: G.draftWheel(), owners: [], startedAt: null, restAngle: 0 };
         s.draft = null;
-        s.phase = 'round_intro';
+        s.log = [];
+        s.roundStart = G.scoreMap(s.teams);
+        s.rulesSlide = 0;
+        s.phase = 'rules';
       });
+    },
+    rulesGo(d) {
+      act((s) => { s.rulesSlide = Math.max(0, Math.min(G.RULES.length - 1, (s.rulesSlide || 0) + d)); }, { undoable: false });
+      fx('whoosh');
+    },
+    startPractice() {
+      const q = pickPractice();
+      if (!q) return toast('No questions available');
+      act((s) => {
+        s.asked = (s.asked || []).concat(q.key);
+        s.current = {
+          modifier: 'normal', practice: true, chooserId: null, category: q.category, heatLevel: 0, value: 0,
+          question: q, results: {}, firstTeamId: null, underdogIds: [], clip: null,
+        };
+        s.timer = newTimer(s, q);
+        s.phase = 'question';
+      });
+    },
+    toRound1() {
+      act((s) => { s.current = null; s.timer = null; s.phase = 'round_intro'; });
     },
     startDraft() {
       act((s) => {
@@ -328,7 +366,7 @@
       });
     },
     swapQuestion() {
-      const q = pickQuestion('main', state.current.category, state.current.question.id);
+      const q = state.current.practice ? pickPractice() : pickQuestion('main', state.current.category, state.current.question.id);
       if (!q) return toast('No other questions left in this category');
       markUsed(state.current.question.id);
       act((s) => {
@@ -351,12 +389,21 @@
         }
       }, { undoable: false });
     },
-    pauseTimer() {
+    // Pause the whole game: the TV shows the break screen until the host resumes.
+    // A running answer timer or face-off clock is frozen meanwhile.
+    togglePause() {
       act((s) => {
-        const t = s.timer;
-        if (t.waitingClip) return;
-        if (t.pausedRemaining != null) { t.endsAt = now() + t.pausedRemaining; t.pausedRemaining = null; }
-        else t.pausedRemaining = Math.max(0, t.endsAt - now());
+        const t = s.phase === 'question' ? s.timer : null;
+        const f = s.phase === 'faceoff' ? s.faceoff : null;
+        if (s.paused) {
+          if (t && s.paused.timerWasRunning && t.pausedRemaining != null) { t.endsAt = now() + t.pausedRemaining; t.pausedRemaining = null; }
+          if (f && f.pausedRemaining != null) { f.endsAt = now() + f.pausedRemaining; f.pausedRemaining = null; }
+          s.paused = null;
+        } else {
+          s.paused = { at: now(), timerWasRunning: false };
+          if (t && !t.waitingClip && t.pausedRemaining == null && t.endsAt > now()) { t.pausedRemaining = t.endsAt - now(); s.paused.timerWasRunning = true; }
+          if (f && f.pausedRemaining == null) f.pausedRemaining = Math.max(0, f.endsAt - now());
+        }
       }, { undoable: false });
     },
     addTime() {
@@ -403,6 +450,14 @@
         return toast('Tap which team was FIRST');
       }
       markUsed(c.question.id);
+      if (c.practice) {
+        return act((s) => {
+          s.current.deltas = Object.fromEntries(s.teams.map((t) => [t.id, 0]));
+          s.timer = null;
+          s.phase = 'reveal';
+          s.revealedAt = now();
+        });
+      }
       act((s) => {
         const c = s.current;
         if (c.modifier === 'mystery') {
@@ -418,6 +473,14 @@
         s.current.jackpotPaid = r.jackpotPaid;
         s.current.jackpotEach = r.jackpotEach;
         s.teams.forEach((t) => { t.score += r.deltas[t.id] || 0; });
+        const credits = Object.fromEntries(s.teams.map((t) => [t.id, c.eligibleIds && !c.eligibleIds.includes(t.id) ? 0 : G.credit(c.results[t.id])]));
+        const entry = { round: s.round, category: c.category, deltas: r.deltas, credits };
+        if (c.eligibleIds) entry.eligible = c.eligibleIds;
+        if (r.jackpotPaid) {
+          // each team's share of the pot = what it got beyond the usual points
+          entry.pot = Object.fromEntries(s.teams.map((t) => [t.id, Math.max(0, (r.deltas[t.id] || 0) - Math.round(c.value * credits[t.id]))]));
+        }
+        s.log = (s.log || []).concat(entry);
         if (r.jackpotPaid) s.jackpot = s.settings.jackpotStart;
         if (c.modifier === 'mystery' && eff === 'potboost') s.jackpot += 20;
         if (c.modifier === 'mystery' && eff === 'heatwave') heatWave(s);
@@ -447,6 +510,7 @@
       });
     },
     nextQuestion() {
+      if (state.current && state.current.practice) return A.toRound1();
       act((s) => {
         s.qInRound += 1;
         s.turnIndex = (s.turnIndex + 1) % s.order.length;
@@ -461,6 +525,7 @@
     },
     afterScoreboard() {
       act((s) => {
+        s.roundStart = G.scoreMap(s.teams);
         if (s.round < s.settings.rounds) {
           s.round += 1; s.qInRound = 0;
           s.wheel = { wedges: G.draftWheel(s.round), owners: [], startedAt: null, restAngle: 0 };
@@ -527,6 +592,15 @@
         s.faceoff.endsAt = Math.min(s.faceoff.endsAt, now());
         s.phase = 'faceoff_end';
       });
+    },
+    startAwards() {
+      const list = G.computeAwards(state.log, state.teams, state.faceoff, { questionsPerRound: state.settings.questionsPerRound });
+      if (!list.length) return A.toFinal();
+      act((s) => { s.awards = { list, idx: 0 }; s.phase = 'awards'; });
+    },
+    nextAward() {
+      if (state.awards.idx + 1 >= state.awards.list.length) return A.toFinal();
+      act((s) => { s.awards.idx += 1; });
     },
     toFinal() {
       act((s) => {
@@ -604,12 +678,20 @@
       <header class="bar">
         <div class="conn ${dot}" title="${esc(connStatus)}"></div>
         <div class="bar-mid">
-          ${inGame ? `<b>${s.phase.startsWith('faceoff') || ['tiebreak', 'final'].includes(s.phase) ? 'FINALE' : `Round ${s.round} · Q ${Math.min(s.qInRound + 1, s.settings.questionsPerRound)}/${s.settings.questionsPerRound}`}</b>
+          ${inGame ? `<b>${phaseLabel(s)}</b>
           <span class="pot">Jackpot ${s.jackpot}</span>` : '<b>Spin &amp; Win Trivia</b>'}
         </div>
         <div class="tvs ${tvCount ? '' : 'none'}">TV ${tvCount ? '✓' : '✗'}</div>
+        ${inGame ? `<button class="icon ${s.paused ? 'on' : ''}" data-a="pause" title="Pause game">${s.paused ? '▶' : '⏸'}</button>` : ''}
         <button class="icon" data-a="menu">☰</button>
-      </header>`;
+      </header>
+      ${s.paused ? `<div class="paused-bar"><span>⏸ Game paused. The TV is showing the break screen.</span><button class="primary" data-a="pause">▶ Resume game</button></div>` : ''}`;
+  }
+  function phaseLabel(s) {
+    if (s.phase === 'rules') return 'How to play';
+    if (s.current && s.current.practice && ['question', 'reveal'].includes(s.phase)) return 'Practice question';
+    if (s.phase.startsWith('faceoff') || ['tiebreak', 'final', 'awards'].includes(s.phase)) return 'FINALE';
+    return `Round ${s.round} · Q ${Math.min(s.qInRound + 1, s.settings.questionsPerRound)}/${s.settings.questionsPerRound}`;
   }
 
   function scoresPanel() {
@@ -660,6 +742,7 @@
         ${setting('faceoffPoints', 'Face-off points per answer')}
         ${setting('baseValue', 'Points per correct answer')}
         <p class="muted">TV page: <b>${esc(location.origin)}/tv</b></p>
+        <p class="muted">${wakeStatus()}</p>
         <button data-a="menu" class="primary">Close</button>
       </div>`;
   }
@@ -721,7 +804,30 @@
           </div>
           ${categoryPicker()}
           <button class="ghost" data-a="backToLobby">← Edit players</button>
-          <button class="primary big" data-a="lockTeams">Lock teams &amp; start</button>`;
+          <button class="primary big" data-a="lockTeams">Lock teams &amp; start</button>
+          <p class="muted">Next: the “How to play” slides and a practice question.</p>`;
+      case 'rules': {
+        const i = s.rulesSlide || 0, r = G.RULES[i], last = i === G.RULES.length - 1;
+        return `
+          <h2>How to play</h2>
+          <p class="muted">Slide ${i + 1} of ${G.RULES.length} is on the TV. Explain it, then tap Next.</p>
+          <div class="qbox">${r.icon} ${esc(r.title)}</div>
+          <div class="row">
+            <button data-a="rulesBack" ${i === 0 ? 'disabled' : ''}>← Back</button>
+            ${last ? '' : '<button class="primary" data-a="rulesNext">Next →</button>'}
+          </div>
+          ${last ? `<button class="primary big" data-a="startPractice">✏️ Practice question (doesn't count)</button>` : ''}
+          <button class="${last ? 'big' : 'ghost'}" data-a="toRound1">${last ? 'Skip practice, start round 1' : 'Skip to round 1'}</button>`;
+      }
+      case 'awards': {
+        const a = s.awards, w = a.list[a.idx], last = a.idx + 1 >= a.list.length;
+        return `
+          <h2>Awards</h2>
+          <p class="muted">Award ${a.idx + 1} of ${a.list.length} is on the TV.</p>
+          <div class="qbox">${w.icon} ${esc(w.title)}<br><b>${w.player ? `${esc(w.player)} · ` : ''}${w.teamIds.map((id) => esc(teamById(s, id).name)).join(' & ')}</b><br><small>${esc(w.detail)}</small></div>
+          <button class="primary big" data-a="nextAward">${last ? 'Reveal final scores 🏆' : 'Next award →'}</button>
+          ${last ? '' : '<button class="ghost" data-a="toFinal">Skip to final scores</button>'}`;
+      }
       case 'round_intro':
         return `
           <h2>Round ${s.round}</h2>
@@ -774,7 +880,8 @@
       case 'question': {
         const c = s.current;
         return `
-          <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}; color:${dark(W(c.modifier).color) ? '#fff' : '#111'}">${c.isFollowup ? 'Follow-up' : W(c.modifier).label}${c.ownerId && c.modifier === 'doubledown' ? ` · ${esc(teamById(s, c.ownerId).name)}` : ''}</span><span>${c.modifier === 'jackpot' ? `${c.value} pts + pot ${s.jackpot}` : `${c.value} pts`}</span></div>
+          <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}; color:${dark(W(c.modifier).color) ? '#fff' : '#111'}">${c.practice ? 'Practice' : c.isFollowup ? 'Follow-up' : W(c.modifier).label}${c.ownerId && c.modifier === 'doubledown' ? ` · ${esc(teamById(s, c.ownerId).name)}` : ''}</span><span>${c.practice ? 'no points' : c.modifier === 'jackpot' ? `${c.value} pts + pot ${s.jackpot}` : `${c.value} pts`}</span></div>
+          ${c.practice ? '<p class="gold">Practice question: it doesn\'t count. Run it like a real one.</p>' : ''}
           <div class="qbox">${esc(c.question.question)}</div>
           <button class="ghost newq" data-a="swap">🔄 New question <small>(same category)</small></button>
           ${c.question.audio ? `<button class="primary big" data-a="playClip">${c.clip ? '↻ Play clip again' : '▶ Play clip on TV'}</button>
@@ -785,14 +892,14 @@
           ${c.question.reused ? '<p class="warn">All questions in this category have been used; this is a repeat.</p>' : ''}
           <div class="timer-row">
             <span class="timer" data-timer>${Math.ceil(remaining(s.timer) / 1000)}</span>
-            ${s.timer.waitingClip ? '' : `<button data-a="pause">${s.timer.pausedRemaining != null ? '▶ Resume' : '⏸ Pause'}</button>`}
+            <button data-a="pause">${s.paused ? '▶ Resume' : '⏸ Pause'}</button>
             <button data-a="addTime">+15s</button>
             <button data-a="endTimer">Boards up!</button>
           </div>
           <h3>Mark answers ${c.modifier === 'fastest' ? '<small>(tap 1st for the fastest correct team)</small>' : ''}</h3>
           ${teamMarkButtons()}
-          <div class="preview">${previewDeltas()}</div>
-          <button class="primary big" data-a="reveal">Reveal answer &amp; score</button>`;
+          ${c.practice ? '' : `<div class="preview">${previewDeltas()}</div>`}
+          <button class="primary big" data-a="reveal">${c.practice ? 'Reveal answer' : 'Reveal answer &amp; score'}</button>`;
       }
       case 'reveal': {
         const c = s.current;
@@ -803,8 +910,8 @@
           ${c.jackpotPaid ? `<p class="gold">Jackpot of ${c.jackpotPaid} paid out!</p>` : ''}
           ${c.mysteryAs ? `<p class="gold">Mystery was: ${W(c.mysteryAs).label}</p>` : ''}
           ${c.followupFor ? `<button class="primary big" data-a="startFollowup">Follow-up question (+10) for ${c.followupFor.map((id) => esc(teamById(s, id).name)).join(', ')}</button>` : ''}
-          <button class="${c.followupFor ? 'ghost' : 'primary big'}" data-a="nextQuestion">${last ? 'End of round → scoreboard' : 'Next question'}</button>
-          <button class="ghost" data-a="undo">↶ Undo scoring (fix a mark)</button>`;
+          <button class="${c.followupFor ? 'ghost' : 'primary big'}" data-a="nextQuestion">${c.practice ? 'Start round 1 →' : last ? 'End of round → scoreboard' : 'Next question'}</button>
+          ${c.practice ? '' : '<button class="ghost" data-a="undo">↶ Undo scoring (fix a mark)</button>'}`;
       }
       case 'scoreboard':
         return `
@@ -820,7 +927,7 @@
           <button class="primary huge" data-a="startFaceoff">▶ START</button>`;
       case 'faceoff': {
         const f = s.faceoff;
-        const left = Math.max(0, f.endsAt - now());
+        const left = foLeft(f);
         return `
           <div class="timer-row"><span class="timer big" data-faceoff-timer>${Math.ceil(left / 1000)}</span><span class="muted">Q${f.qNum}</span></div>
           ${f.q ? `<div class="qbox">${esc(f.q.question)}</div><div class="abox">Answer: <b>${esc(f.q.answer)}</b></div>` : '<p class="warn">Out of face-off questions!</p>'}
@@ -839,7 +946,8 @@
         return `
           <h2>Time's up!</h2>
           ${a.winners.length ? `<p class="gold">Jackpot ${a.pot}: ${a.winners.map((id) => esc(teamById(s, id).name)).join(' & ')} get +${a.each}</p>` : '<p class="muted">No jackpot awarded.</p>'}
-          <button class="primary big" data-a="toFinal">Reveal final scores 🏆</button>`;
+          <button class="primary big" data-a="startAwards">🏅 Show the awards</button>
+          <button class="ghost" data-a="toFinal">Skip awards, reveal final scores</button>`;
       }
       case 'tiebreak': {
         const tb = s.tiebreak;
@@ -882,6 +990,8 @@
     return 'Clip finished. You can play it again; the timer keeps running.';
   }
 
+  const foLeft = (f) => (f.pausedRemaining != null ? f.pausedRemaining : Math.max(0, f.endsAt - now()));
+
   // live-updating bits without a full re-render
   function tick() {
     const s = state;
@@ -896,7 +1006,7 @@
       if (btn && btn.disabled && G.wheelLanded(s.wheel, now())) render();
     }
     if (s.phase === 'faceoff') {
-      const left = Math.max(0, s.faceoff.endsAt - now());
+      const left = foLeft(s.faceoff);
       const el = document.querySelector('[data-faceoff-timer]');
       if (el) el.textContent = Math.ceil(left / 1000);
       if (left <= 0 && !faceoffTimeUpHandled) {
@@ -906,6 +1016,26 @@
     }
   }
   setInterval(tick, 200);
+
+  // ---- keep the phone screen on during the game ----
+  let wakeLock = null;
+  const wakeSupported = 'wakeLock' in navigator;
+  async function keepAwake() {
+    if (!wakeSupported || document.visibilityState !== 'visible') return;
+    if (wakeLock && !wakeLock.released) return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch (e) { /* needs a tap first on some phones; the next tap retries */ }
+  }
+  function wakeStatus() {
+    if (!wakeSupported) return '⚠️ This browser can\'t keep the screen on. Set Auto-Lock to Never (Settings › Display &amp; Brightness) for the game.';
+    return wakeLock && !wakeLock.released ? '✓ Screen stays on while this page is open.' : 'Screen stays on after your next tap.';
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+  document.addEventListener('click', keepAwake, true);
+  document.addEventListener('touchend', keepAwake, true);
+  keepAwake();
 
   // ---- events ----
   app.addEventListener('click', (e) => {
@@ -935,7 +1065,13 @@
       case 'showCategories': A.showCategories(); break;
       case 'choose': A.chooseCategory(b.dataset.cat); break;
       case 'swap': A.swapQuestion(); break;
-      case 'pause': A.pauseTimer(); break;
+      case 'pause': A.togglePause(); break;
+      case 'rulesNext': A.rulesGo(1); break;
+      case 'rulesBack': A.rulesGo(-1); break;
+      case 'startPractice': A.startPractice(); break;
+      case 'toRound1': A.toRound1(); break;
+      case 'startAwards': A.startAwards(); break;
+      case 'nextAward': A.nextAward(); break;
       case 'playClip': A.playClip(); break;
       case 'addTime': A.addTime(); break;
       case 'endTimer': A.endTimer(); break;
