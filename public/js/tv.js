@@ -19,6 +19,7 @@
   let tickAlt = false;
   let renderedKey = '';
   let clipAudio = null;
+  const shotUrl = (q) => '/img/movies/' + encodeURIComponent(q.image);
   let playedClipKey = null;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -187,7 +188,7 @@
             <div class="mod-chip" style="${chip(q.isFollowup ? 'followup' : m)}">${q.practice ? 'PRACTICE' : q.isFollowup ? 'FOLLOW-UP' : W(m).label}</div>
             <div class="qval">${q.practice ? 'NO POINTS' : m === 'jackpot' ? `${q.value} PTS + JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
           </div>
-          ${q.question.audio ? `<div class="qtext song"><div>${esc(q.question.question)}</div><div class="eq" id="eq">${'<i></i>'.repeat(9)}</div><div class="clip-note" id="clip-note"></div></div>` : `<div class="qtext">${esc(q.question.question)}</div>`}
+          ${q.question.image ? `<div class="qtext shot"><div>${esc(q.question.question)}</div><img src="${shotUrl(q.question)}" alt=""></div>` : q.question.audio ? `<div class="qtext song"><div>${esc(q.question.question)}</div><div class="eq" id="eq">${'<i></i>'.repeat(9)}</div><div class="clip-note" id="clip-note"></div></div>` : `<div class="qtext">${esc(q.question.question)}</div>`}
           <div class="qfoot">
             <div class="mod-desc" style="--wc:${W(m).color}">${q.practice ? 'Warm-up! Write your answer on the whiteboard and hold it up when time runs out.' : q.isFollowup ? `Bonus question! Only <b>${q.eligibleIds.map((id) => esc(teamById(id).name)).join(', ')}</b> can score.` : esc(W(m).desc)}${m === 'doubledown' && q.ownerId ? ` <b>(${esc(teamById(q.ownerId).name)})</b>` : ''}${m === 'underdog' ? ` <b>(${q.underdogIds.map((id) => esc(teamById(id).name)).join(', ')})</b>` : ''}</div>
             <div class="timer-ring" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="prog" id="timer-prog"/></svg><span id="timer-num"></span></div>
@@ -198,7 +199,7 @@
       case 'reveal': {
         const q = s.current;
         return `${topBar()}<div class="col full">
-          <p class="sub">${esc(q.question.question)}</p>
+          ${q.question.image ? `<img class="reveal-shot pop" src="${shotUrl(q.question)}" alt="">` : `<p class="sub">${esc(q.question.question)}</p>`}
           <div class="answer pop">${esc(q.question.answer)}${q.question.artist ? `<div class="artist">by ${esc(q.question.artist)}</div>` : ''}</div>
           ${q.mysteryAs ? `<div class="mystery-reveal pop" style="--wc:${W(q.mysteryAs).color}">MYSTERY WAS… <b>${W(q.mysteryAs).label}!</b></div>` : ''}
           ${q.jackpotPaid ? `<div class="jackpot-win pop">JACKPOT! +${q.jackpotEach} each</div>` : ''}

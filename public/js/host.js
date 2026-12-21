@@ -142,7 +142,8 @@
     return G.levelsForRound(state.round, state.settings.rounds);
   }
   // same wording counts as the same question, even across lists (e.g. main and face-off)
-  const askKey = (q) => (q.audio ? 'a:' + q.audio : 't:' + String(q.question).trim().toLowerCase());
+  // movie screenshots count by movie, so two shots of the same film never come up in one game
+  const askKey = (q) => (q.audio ? 'a:' + q.audio : q.image ? 'm:' + (q.group || q.answer) : 't:' + String(q.question).trim().toLowerCase());
   const notAsked = (asked) => { const set = new Set(asked || []); return (q) => !set.has(askKey(q)); };
   function availableIn(cat) {
     return mainQs().filter((q) => q.category === cat).filter(notAsked(state.asked));
@@ -165,11 +166,12 @@
     const q = list[Math.floor(Math.random() * list.length)];
     const out = { id: q.id, question: q.question, answer: q.answer, category: q.category, difficulty: q.difficulty || '', reused: !fresh.length, key: askKey(q) };
     if (q.audio) Object.assign(out, { audio: q.audio, duration: q.duration, artist: q.artist || '' });
+    if (q.image) Object.assign(out, { image: q.image, group: q.group || '' });
     return out;
   }
-  // warm-up question: an easy one, never a song clip
+  // warm-up question: an easy one, never a song clip or movie screenshot
   function pickPractice() {
-    const pool = mainQs().filter((q) => !q.audio).filter(notAsked(state.asked));
+    const pool = mainQs().filter((q) => !q.audio && !q.image).filter(notAsked(state.asked));
     const fresh = pool.filter((q) => !used.has(q.id));
     let list = fresh.length ? fresh : pool;
     if (!list.length) return null;
@@ -882,7 +884,7 @@
         return `
           <div class="qmeta"><span>${esc(c.category)}${c.question.difficulty ? ` · ${esc(c.question.difficulty)}` : ''}</span><span class="result-chip small" style="--wc:${W(c.modifier).color}; color:${dark(W(c.modifier).color) ? '#fff' : '#111'}">${c.practice ? 'Practice' : c.isFollowup ? 'Follow-up' : W(c.modifier).label}${c.ownerId && c.modifier === 'doubledown' ? ` · ${esc(teamById(s, c.ownerId).name)}` : ''}</span><span>${c.practice ? 'no points' : c.modifier === 'jackpot' ? `${c.value} pts + pot ${s.jackpot}` : `${c.value} pts`}</span></div>
           ${c.practice ? '<p class="gold">Practice question: it doesn\'t count. Run it like a real one.</p>' : ''}
-          <div class="qbox">${esc(c.question.question)}</div>
+          <div class="qbox">${esc(c.question.question)}${c.question.image ? `<img class="qshot" src="/img/movies/${encodeURIComponent(c.question.image)}" alt="">` : ''}</div>
           <button class="ghost newq" data-a="swap">🔄 New question <small>(same category)</small></button>
           ${c.question.audio ? `<button class="primary big" data-a="playClip">${c.clip ? '↻ Play clip again' : '▶ Play clip on TV'}</button>
           <p class="muted" data-clip-status>${clipStatus(s)}</p>` : ''}

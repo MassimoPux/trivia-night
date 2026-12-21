@@ -114,3 +114,4 @@ textarea, input { width: 100%; font: inherit; color: var(--text); background: va
 .paused-bar { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; background: #3a2a00; border-bottom: 2px solid var(--gold); color: var(--gold); font-weight: 700; font-size: .9rem; }
 .paused-bar span { flex: 1; }
 button.icon.on { border-color: var(--gold); color: var(--gold); }
+.qshot { display: block; width: 100%; margin-top: 10px; border-radius: 8px; }

@@ -230,6 +230,11 @@ body.flash #stage::after { content: ""; position: absolute; inset: 0; background
 .clip-note { font-size: 46px; font-weight: 700; opacity: .8; }
 .answer .artist { font-size: .55em; opacity: .8; margin-top: 6px; }
 
+/* Name That Movie */
+.qtext.shot { flex-direction: column; gap: 10px; min-height: 0; font-size: 46px; padding: 14px 20px 20px; margin: 18px 0; }
+.qtext.shot img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; border-radius: 30px; }
+.reveal-shot { height: 300px; max-width: 900px; object-fit: contain; border-radius: 24px; border: 8px solid var(--text); box-shadow: var(--retro-sm); margin: 0 0 24px; }
+
 /* Wheel draft */
 .side.draft { gap: 18px; }
 .draft-cards { display: flex; flex-direction: column; gap: 16px; width: 100%; }

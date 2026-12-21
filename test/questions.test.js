@@ -42,3 +42,18 @@ test('reads the artist for song clips', () => {
   const qs = parseQuestionsCsv('type,category,question,answer,difficulty,audio,duration,artist\nmain,Name That Song,What is the name of this song?,Dancing Queen,Easy,song-01.mp3,4,ABBA\n');
   assert.equal(qs[0].artist, 'ABBA');
 });
+
+test('reads movie screenshots and groups shots of the same movie', () => {
+  const csv = 'type,category,question,answer,difficulty,audio,duration,artist,image,group\n'
+    + 'main,Name That Movie,Which movie is this from?,Dune,Easy,,,,movie-01.jpg,dune\n'
+    + 'main,Name That Movie,Which movie is this from?,Dune: Part Two,Hard,,,,movie-02.jpg,dune\n'
+    + 'main,Name That Movie,Which movie is this from?,Shrek,Easy,,,,movie-03.jpg,\n'
+    + 'main,Name That Movie,Which movie is this from?,,Easy,,,,movie-04.jpg,x\n'
+    + 'main,Name That Movie,Which movie is this from?,Bad,Easy,,,,../x.jpg,x\n';
+  const qs = parseQuestionsCsv(csv);
+  assert.equal(qs.length, 3);
+  assert.equal(qs[0].image, 'movie-01.jpg');
+  assert.equal(qs[0].group, qs[1].group);
+  assert.notEqual(qs[0].id, qs[1].id);
+  assert.equal(qs[2].group, 'shrek');
+});
