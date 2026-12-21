@@ -109,3 +109,8 @@ textarea, input { width: 100%; font: inherit; color: var(--text); background: va
 .cattog small { opacity: .6; margin-left: 4px; }
 .cattog.on { border-color: var(--cyan); color: var(--cyan); }
 .cattog.off { opacity: .45; text-decoration: line-through; }
+
+/* paused */
+.paused-bar { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; background: #3a2a00; border-bottom: 2px solid var(--gold); color: var(--gold); font-weight: 700; font-size: .9rem; }
+.paused-bar span { flex: 1; }
+button.icon.on { border-color: var(--gold); color: var(--gold); }

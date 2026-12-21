@@ -114,6 +114,16 @@
     jackpotGrowth: 5,
   };
 
+  // "How to play" slides shown on the TV before round 1. {secs} = answer time, {rounds} = rounds.
+  const RULES = [
+    { icon: '🎡', title: 'Spin the wheel', lines: ['Each turn, one team spins the wheel and shouts <b>STOP!</b>', 'Where it lands changes the points: <b>Double</b>, <b>Triple</b>, <b>Jackpot</b> and more.'] },
+    { icon: '🗂️', title: 'Pick a category', lines: ['The spinning team picks 1 of 3 categories.', '<b>Every</b> team answers the question on their whiteboard.', '{secs} seconds on the clock, then <b>BOARDS UP!</b>'] },
+    { icon: '🔥', title: 'Hot categories', lines: ['Categories nobody picks heat up.', 'Each flame adds <b>+5 points</b>. Up to 3 flames!'] },
+    { icon: '🃏', title: 'The wheel draft', lines: ['At the start of each round, teams take turns adding wedges to the wheel.', 'Some help you. Some hurt <b>everyone</b>. Choose wisely!'] },
+    { icon: '💰', title: 'The Jackpot', lines: ['The Jackpot grows with every question.', 'Land on <b>JACKPOT</b> and the teams who get it right split the pot.'] },
+    { icon: '⚡', title: 'The finale', lines: ['After {rounds} rounds, each team sends one player to the <b>face-off</b>.', 'Shout the right answer first to win points, and the leftover Jackpot!'] },
+  ];
+
   const TEAM_COLORS = ['#ff7a1a', '#3cc4b8', '#ffc93c', '#f48fb1', '#8fd14f', '#e8432e', '#fff1d6', '#c39bdc'];
   const TEAM_NAMES = [
     'The Quizzly Bears', 'Quiz Khalifa', 'The Brainiacs', 'Les Quizerables', 'The Know-It-Owls',
@@ -254,6 +264,94 @@
     return teams.slice().sort((a, b) => b.score - a.score);
   }
 
+  // Place of each team (1 = top). Tied teams share a place: 100, 80, 80, 50 → 1, 2, 2, 4.
+  // scores: {teamId: points}
+  function places(scores) {
+    const out = {};
+    const vals = Object.values(scores);
+    for (const [id, v] of Object.entries(scores)) out[id] = 1 + vals.filter((x) => x > v).length;
+    return out;
+  }
+  const scoreMap = (teams) => Object.fromEntries(teams.map((t) => [t.id, t.score]));
+
+  // ---- End-of-night awards ----
+  // log: one entry per scored question { round, category, deltas: {id: n}, credits: {id: 0..1}, pot?: {id: n}, eligible? }
+  // Returns a list of { key, icon, title, teamIds, detail, player? } (only awards someone earned).
+  function computeAwards(log, teams, faceoff, opts = {}) {
+    log = log || [];
+    const ids = teams.map((t) => t.id);
+    const name = (id) => (teams.find((t) => t.id === id) || {}).name || '';
+    const top = (vals, min = 1e-9) => {
+      const best = Math.max(...ids.map((id) => vals[id] || 0));
+      if (!(best >= min)) return null;
+      return { best, teamIds: ids.filter((id) => (vals[id] || 0) === best) };
+    };
+    const awards = [];
+
+    // most correct answers
+    const correct = {};
+    log.forEach((q) => ids.forEach((id) => { correct[id] = (correct[id] || 0) + (q.credits[id] || 0); }));
+    const brains = top(correct, 1);
+    if (brains) awards.push({ key: 'brains', icon: '🧠', title: 'Big Brains', teamIds: brains.teamIds, detail: `Most correct answers: ${brains.best}` });
+
+    // longest run of questions in a row answered (fully or partly) right
+    const streak = {}, run = {};
+    log.forEach((q) => ids.forEach((id) => {
+      if (q.eligible && !q.eligible.includes(id)) return; // sat out a follow-up: run carries on
+      run[id] = (q.credits[id] || 0) > 0 ? (run[id] || 0) + 1 : 0;
+      streak[id] = Math.max(streak[id] || 0, run[id]);
+    }));
+    const hot = top(streak, 3);
+    if (hot) awards.push({ key: 'streak', icon: '🔥', title: 'On Fire', teamIds: hot.teamIds, detail: `${hot.best} right in a row` });
+
+    // biggest single haul
+    let big = null;
+    log.forEach((q) => ids.forEach((id) => {
+      const d = q.deltas[id] || 0;
+      if (d > 0 && (!big || d > big.d)) big = { d, ids: [id], cat: q.category };
+      else if (big && d === big.d && !big.ids.includes(id)) big.ids.push(id);
+    }));
+    if (big) awards.push({ key: 'haul', icon: '💰', title: 'Big Haul', teamIds: big.ids, detail: `+${big.d} points on one question${big.ids.length === 1 && big.cat ? ` (${big.cat})` : ''}` });
+
+    // jackpot money won (wheel jackpots + face-off jackpot)
+    const pot = {};
+    log.forEach((q) => { if (q.pot) ids.forEach((id) => { pot[id] = (pot[id] || 0) + (q.pot[id] || 0); }); });
+    if (faceoff && faceoff.award) faceoff.award.winners.forEach((id) => { pot[id] = (pot[id] || 0) + faceoff.award.each; });
+    const hunters = top(pot, 1);
+    if (hunters) awards.push({ key: 'jackpot', icon: '🎰', title: 'Jackpot Hunters', teamIds: hunters.teamIds, detail: `${hunters.best} points won from the Jackpot` });
+
+    // biggest climb: lowest place after round 1 compared with the final place
+    const running = Object.fromEntries(ids.map((id) => [id, 0]));
+    const worst = {};
+    const startAfter = opts.questionsPerRound || 0;
+    log.forEach((q, i) => {
+      ids.forEach((id) => { running[id] += q.deltas[id] || 0; });
+      if (i + 1 < startAfter) return;
+      const p = places(running);
+      ids.forEach((id) => { worst[id] = Math.max(worst[id] || 0, p[id]); });
+    });
+    const finalPlace = places(scoreMap(teams));
+    const climb = Object.fromEntries(ids.map((id) => [id, (worst[id] || finalPlace[id]) - finalPlace[id]]));
+    const comeback = top(climb, 2);
+    if (comeback) awards.push({ key: 'comeback', icon: '🚀', title: 'Comeback Kids', teamIds: comeback.teamIds, detail: `Climbed ${comeback.best} places` });
+
+    // points lost
+    const lost = {};
+    log.forEach((q) => ids.forEach((id) => { if ((q.deltas[id] || 0) < 0) lost[id] = (lost[id] || 0) - q.deltas[id]; }));
+    const ouch = top(lost, 1);
+    if (ouch) awards.push({ key: 'ouch', icon: '🤕', title: 'Ouch!', teamIds: ouch.teamIds, detail: `Lost ${ouch.best} points to wrong answers` });
+
+    // face-off star
+    if (faceoff && faceoff.correct) {
+      const fo = top(faceoff.correct, 1);
+      if (fo) {
+        const players = fo.teamIds.map((id) => (faceoff.nominees && faceoff.nominees[id]) || name(id));
+        awards.push({ key: 'faceoff', icon: '⚡', title: 'Face-off Star', teamIds: fo.teamIds, player: players.join(' & '), detail: `${fo.best} face-off answer${fo.best === 1 ? '' : 's'}` });
+      }
+    }
+    return awards;
+  }
+
   // ---- Wheel motion (shared by TV animation and host timing) ----
   const SPIN_SPEED = 0.6;     // degrees per millisecond while free-spinning
   const STOP_DURATION = 6000; // ms from "stop" to landing
@@ -297,10 +395,10 @@
   }
 
   return {
-    WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, TEAM_COLORS, TEAM_NAMES,
+    WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, RULES, TEAM_COLORS, TEAM_NAMES,
     shuffle, buildWheel, randomTeams, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
     BASE_WHEEL, BASE_BY_ROUND, DRAFT_WEIGHTS, baseWheel, draftWeight, DRAFT_SLOTS, MYSTERY_OK, draftPool, dealOptions, draftWheel, resolveMystery,
-    credit, scoreQuestion, faceoffJackpot, standings,
+    credit, scoreQuestion, faceoffJackpot, standings, places, scoreMap, computeAwards,
     SPIN_SPEED, STOP_DURATION, wheelAngle, wheelFinalAngle, wedgeUnderPointer, wheelLanded,
   };
 });

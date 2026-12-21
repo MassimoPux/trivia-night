@@ -42,7 +42,15 @@
     startEl.remove();
     const el = document.documentElement;
     if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    keepAwake();
   });
+  // keep the TV computer from dimming or sleeping mid-game
+  let wakeLock = null;
+  async function keepAwake() {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', keepAwake);
 
   // ---- pieces ----
   function scoreStrip(highlight) {
@@ -54,10 +62,10 @@
   }
 
   function topBar() {
-    const finale = state.phase.startsWith('faceoff') || ['tiebreak', 'final'].includes(state.phase);
+    const finale = state.phase.startsWith('faceoff') || ['tiebreak', 'final', 'awards'].includes(state.phase);
     return `<div class="topbar">
       <div class="logo-sm">SPIN <span>&amp;</span> WIN</div>
-      <div class="tb-round">${finale ? 'THE FINALE' : `ROUND ${state.round} <small>· QUESTION ${Math.min(state.qInRound + 1, state.settings.questionsPerRound)} OF ${state.settings.questionsPerRound}</small>`}</div>
+      <div class="tb-round">${state.current && state.current.practice && ['question', 'reveal'].includes(state.phase) ? 'PRACTICE QUESTION <small>· JUST FOR FUN</small>' : finale ? 'THE FINALE' : `ROUND ${state.round} <small>· QUESTION ${Math.min(state.qInRound + 1, state.settings.questionsPerRound)} OF ${state.settings.questionsPerRound}</small>`}</div>
       <div class="jackpot-pill"><span>JACKPOT</span><b>${state.jackpot}</b></div>
     </div>`;
   }
@@ -90,6 +98,33 @@
               <ul>${t.players.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
             </div>`).join('')}</div>
           ${s.order.length ? '' : ''}</div>`;
+      case 'rules': {
+        const i = s.rulesSlide || 0, r = G.RULES[i];
+        const fill = (t) => t.replace('{secs}', s.settings.answerSeconds).replace('{rounds}', s.settings.rounds);
+        return `<div class="col full center rules">
+          <p class="sub rules-kicker">HOW TO PLAY · ${i + 1} / ${G.RULES.length}</p>
+          <div class="rules-card pop" data-slide="${i}">
+            <div class="rules-icon">${r.icon}</div>
+            <h1 class="title">${esc(r.title)}</h1>
+            ${r.lines.map((l, j) => `<p class="rules-line rise" style="animation-delay:${0.3 + j * 0.25}s">${fill(l)}</p>`).join('')}
+          </div>
+          <div class="rules-dots">${G.RULES.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
+        </div>`;
+      }
+      case 'awards': {
+        const a = s.awards, w = a.list[a.idx];
+        const teams = w.teamIds.map(teamById).filter(Boolean);
+        return `<div class="col full center">
+          <p class="sub rules-kicker">AWARD ${a.idx + 1} OF ${a.list.length}</p>
+          <div class="award pop" data-award="${a.idx}">
+            <div class="award-icon">${w.icon}</div>
+            <h1 class="title">${esc(w.title)}</h1>
+            ${w.player ? `<div class="award-player rise" style="animation-delay:.9s">${esc(w.player)}</div>` : ''}
+            <div class="award-team rise" style="animation-delay:${w.player ? 1.2 : 0.9}s">${teams.map((t) => `<span style="color:${t.color}">${esc(t.name)}</span>`).join(' &amp; ')}</div>
+            <div class="award-detail rise" style="animation-delay:1.5s">${esc(w.detail)}</div>
+          </div>
+        </div>`;
+      }
       case 'round_intro':
         return `${topBar()}<div class="split">
           <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
@@ -149,12 +184,12 @@
         return `${topBar()}<div class="qscreen">
           <div class="qhead">
             <div class="qcat">${esc(q.category)}${q.heatLevel ? ` ${flames(q.heatLevel)}` : ''}</div>
-            <div class="mod-chip" style="${chip(q.isFollowup ? 'followup' : m)}">${q.isFollowup ? 'FOLLOW-UP' : W(m).label}</div>
-            <div class="qval">${m === 'jackpot' ? `${q.value} PTS + JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
+            <div class="mod-chip" style="${chip(q.isFollowup ? 'followup' : m)}">${q.practice ? 'PRACTICE' : q.isFollowup ? 'FOLLOW-UP' : W(m).label}</div>
+            <div class="qval">${q.practice ? 'NO POINTS' : m === 'jackpot' ? `${q.value} PTS + JACKPOT ${s.jackpot}` : `${q.value} PTS`}</div>
           </div>
           ${q.question.audio ? `<div class="qtext song"><div>${esc(q.question.question)}</div><div class="eq" id="eq">${'<i></i>'.repeat(9)}</div><div class="clip-note" id="clip-note"></div></div>` : `<div class="qtext">${esc(q.question.question)}</div>`}
           <div class="qfoot">
-            <div class="mod-desc" style="--wc:${W(m).color}">${q.isFollowup ? `Bonus question! Only <b>${q.eligibleIds.map((id) => esc(teamById(id).name)).join(', ')}</b> can score.` : esc(W(m).desc)}${m === 'doubledown' && q.ownerId ? ` <b>(${esc(teamById(q.ownerId).name)})</b>` : ''}${m === 'underdog' ? ` <b>(${q.underdogIds.map((id) => esc(teamById(id).name)).join(', ')})</b>` : ''}</div>
+            <div class="mod-desc" style="--wc:${W(m).color}">${q.practice ? 'Warm-up! Write your answer on the whiteboard and hold it up when time runs out.' : q.isFollowup ? `Bonus question! Only <b>${q.eligibleIds.map((id) => esc(teamById(id).name)).join(', ')}</b> can score.` : esc(W(m).desc)}${m === 'doubledown' && q.ownerId ? ` <b>(${esc(teamById(q.ownerId).name)})</b>` : ''}${m === 'underdog' ? ` <b>(${q.underdogIds.map((id) => esc(teamById(id).name)).join(', ')})</b>` : ''}</div>
             <div class="timer-ring" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="prog" id="timer-prog"/></svg><span id="timer-num"></span></div>
           </div>
           <div class="boards-up" id="boards-up">BOARDS UP!</div>
@@ -167,6 +202,7 @@
           <div class="answer pop">${esc(q.question.answer)}${q.question.artist ? `<div class="artist">by ${esc(q.question.artist)}</div>` : ''}</div>
           ${q.mysteryAs ? `<div class="mystery-reveal pop" style="--wc:${W(q.mysteryAs).color}">MYSTERY WAS… <b>${W(q.mysteryAs).label}!</b></div>` : ''}
           ${q.jackpotPaid ? `<div class="jackpot-win pop">JACKPOT! +${q.jackpotEach} each</div>` : ''}
+          ${q.practice ? '<div class="followup-note pop">That was just practice. Round 1 is next!</div>' : ''}
           ${q.followupFor ? `<div class="followup-note pop">Follow-up question coming for ${q.followupFor.map((id) => esc(teamById(id).name)).join(', ')}!</div>` : ''}
           <div class="results">${s.teams.map((t, i) => {
             const cr = G.credit(q.results[t.id]);
@@ -178,13 +214,13 @@
             return `<div class="res-tile ${ok ? 'ok' : 'bad'} flip" style="--tc:${t.color}; animation-delay:${0.6 + i * 0.25}s">
               <div class="res-name">${esc(t.name)}</div>
               <div class="res-mark">${ok ? '✓' : '✗'}${part}${first ? '<small>FIRST!</small>' : ''}</div>
-              <div class="res-delta ${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d ? fmt(d) : '0'}</div>
-              <div class="res-total">${t.score}</div>
+              ${q.practice ? '' : `<div class="res-delta ${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d ? fmt(d) : '0'}</div>
+              <div class="res-total" data-count-from="${t.score - (d || 0)}" data-count-to="${t.score}" data-count-delay="${1200 + i * 250}">${t.score - (d || 0)}</div>`}
             </div>`;
           }).join('')}</div></div>`;
       }
       case 'scoreboard':
-        return `${topBar()}${leaderboard(`END OF ROUND ${s.round}`)}`;
+        return `${topBar()}${leaderboard(`END OF ROUND ${s.round}`, false, s.roundStart)}`;
       case 'faceoff_intro':
         return `<div class="col full">
           <h1 class="title big-glow">FACE-OFF!</h1>
@@ -235,33 +271,88 @@
           <div class="confetti" id="confetti"></div>
           <p class="sub">The winner${winners.length > 1 ? 's are' : ' is'}…</p>
           <h1 class="winner pop" style="color:${winners[0].color}">${winners.map((w) => esc(w.name)).join(' &amp; ')}</h1>
-          ${leaderboard('FINAL SCORES', true)}</div>`;
+          ${leaderboard('FINAL SCORES', true, s.roundStart)}</div>`;
       }
       default:
         return '';
     }
   }
 
-  function leaderboard(title, compact) {
+  // from: {teamId: score} at the start of the round. With it, scores count up from
+  // there and arrows show who moved up or down.
+  function leaderboard(title, compact, from) {
     const list = G.standings(state.teams);
     const max = Math.max(1, ...list.map((t) => t.score));
+    const before = from && state.teams.every((t) => t.id in from) ? from : null;
+    // arrows only mean something if the teams weren't all level before
+    const showMoves = before && new Set(Object.values(before)).size > 1;
+    const oldPlace = showMoves ? G.places(before) : {};
+    const newPlace = G.places(G.scoreMap(state.teams));
     return `<div class="board ${compact ? 'compact' : ''}">
       <h1 class="title">${title}</h1>
-      ${list.map((t, i) => `
-        <div class="board-row slide" style="--tc:${t.color}; animation-delay:${(list.length - i) * 0.2}s">
-          <span class="rank">${i + 1}</span>
+      ${list.map((t, i) => {
+        const delay = (list.length - i) * 0.2;
+        const start = before ? before[t.id] : t.score;
+        const gain = t.score - start;
+        const move = showMoves ? oldPlace[t.id] - newPlace[t.id] : 0;
+        return `
+        <div class="board-row slide" style="--tc:${t.color}; animation-delay:${delay}s">
+          <span class="rank">${newPlace[t.id]}</span>
+          <span class="move ${move > 0 ? 'up' : move < 0 ? 'down' : ''}" style="animation-delay:${delay + 1.8}s">${move > 0 ? `▲${move}` : move < 0 ? `▼${-move}` : showMoves ? '–' : ''}</span>
           <span class="bname">${esc(t.name)}</span>
           <span class="bar-track"><span class="bar-fill" style="width:${Math.max(2, (Math.max(0, t.score) / max) * 100)}%"></span></span>
-          <span class="bscore">${t.score}</span>
-        </div>`).join('')}
+          ${before && gain ? `<span class="gain ${gain < 0 ? 'neg' : ''}" style="animation-delay:${delay + 0.6}s">${fmt(gain)}</span>` : ''}
+          <span class="bscore" data-count-from="${start}" data-count-to="${t.score}" data-count-delay="${Math.round(delay * 1000) + 600}">${start}</span>
+        </div>`;
+      }).join('')}
     </div>`;
   }
 
+  // numbers that roll from one value to another (scores on the reveal and scoreboard)
+  function countUp(root) {
+    root.querySelectorAll('[data-count-to]').forEach((el) => {
+      const a = Number(el.dataset.countFrom), b = Number(el.dataset.countTo), wait = Number(el.dataset.countDelay) || 0;
+      if (a === b) { el.textContent = b; return; }
+      const dur = Math.min(1600, 500 + Math.abs(b - a) * 12);
+      const t0 = performance.now() + wait;
+      let lastShown = a;
+      const step = (now) => {
+        if (!el.isConnected) return;
+        const x = Math.max(0, Math.min(1, (now - t0) / dur));
+        const v = Math.round(a + (b - a) * (1 - Math.pow(1 - x, 3)));
+        if (v !== lastShown) { el.textContent = v; lastShown = v; if (x < 1 && Math.random() < 0.35) S.tick(); }
+        if (x < 1) requestAnimationFrame(step);
+        else { el.textContent = b; el.classList.add('counted'); }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  let overlayKey = '';
   function overlay() {
+    if (state && state.paused) {
+      const key = 'break|' + JSON.stringify(state.teams.map((t) => [t.name, t.score])) + state.jackpot;
+      if (overlayKey !== key) {
+        overlayKey = key;
+        const hasScores = state.teams.length && !['lobby', 'teams', 'rules'].includes(state.phase);
+        overlayEl.innerHTML = `<div class="overlay-inner break">
+          <div class="break-head">
+            <h1 class="title big-glow">BREAK TIME</h1>
+            <p class="sub">Grab a drink. We'll be right back!</p>
+            ${hasScores ? `<div class="jackpot-pill big"><span>JACKPOT</span><b>${state.jackpot}</b></div>` : ''}
+          </div>
+          ${hasScores ? leaderboard('SCORES SO FAR', true) : ''}
+        </div>`;
+      }
+      overlayEl.classList.add('show');
+      return;
+    }
     if (state && state.overlay === 'scores' && !['lobby', 'teams'].includes(state.phase)) {
+      overlayKey = '';
       overlayEl.innerHTML = `<div class="overlay-inner">${leaderboard('SCOREBOARD')}</div>`;
       overlayEl.classList.add('show');
     } else {
+      overlayKey = '';
       overlayEl.classList.remove('show');
       overlayEl.innerHTML = '';
     }
@@ -406,7 +497,7 @@
       const bu = document.getElementById('boards-up');
       if (bu) bu.classList.toggle('show', rem <= 0);
       // last 10 seconds: clock ticks that speed up
-      if (t.pausedRemaining == null && !t.waitingClip) {
+      if (t.pausedRemaining == null && !t.waitingClip && !state.paused) {
         if (t.bomb) bombTicks(rem); else clockTicks(rem, 10000);
       }
       if (sec !== lastBeepSecond) {
@@ -415,7 +506,8 @@
       }
     }
     if (state.phase === 'faceoff') {
-      const rem = Math.max(0, state.faceoff.endsAt - net.now());
+      const f = state.faceoff;
+      const rem = f.pausedRemaining != null ? f.pausedRemaining : Math.max(0, f.endsAt - net.now());
       const sec = Math.ceil(rem / 1000);
       const el = document.getElementById('fo-clock');
       if (el) {
@@ -423,7 +515,7 @@
         el.classList.toggle('urgent', sec <= 10);
       }
       // last quarter of the face-off: ticking that speeds up
-      clockTicks(rem, state.settings.faceoffSeconds * 1000 / 4);
+      if (!state.paused) clockTicks(rem, state.settings.faceoffSeconds * 1000 / 4);
       if (sec !== lastFoSecond) {
         if (lastFoSecond !== null && lastFoSecond > 0 && sec === 0) S.buzzer();
         lastFoSecond = sec;
@@ -464,6 +556,7 @@
   function playClip() {
     const s = state;
     const c = s && s.phase === 'question' && s.current;
+    if (s && s.paused) { if (clipAudio) clipAudio.pause(); return; }
     if (!c || !c.clip || !c.question.audio) { if (clipAudio && s && s.phase !== 'question') { clipAudio.pause(); } return; }
     const key = `${c.question.id}|${c.clip.playId}`;
     if (key === playedClipKey) return;
@@ -491,6 +584,8 @@
     if (copy.timer) copy.timer = { ...copy.timer, endsAt: 0, pausedRemaining: copy.timer.pausedRemaining == null ? null : 1 };
     if (copy.current) copy.current = { ...copy.current, results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null, clip: null };
     copy.overlay = null;
+    copy.paused = null;
+    if (copy.faceoff) copy.faceoff = { ...copy.faceoff, endsAt: 0, pausedRemaining: null };
     return JSON.stringify(copy);
   }
 
@@ -505,7 +600,7 @@
       // if drawing failed, keep the key unset so the next update tries again
       renderedKey = html == null ? '' : key;
       screenEl.className = 'phase-' + state.phase;
-      if (html != null) screenEl.innerHTML = html;
+      if (html != null) { screenEl.innerHTML = html; countUp(screenEl); }
       if (state.phase === 'final') confetti();
       if (state.phase === 'spinning' && G.wheelLanded(state.wheel, net.now())) {
         landedKey = `${state.wheel.spinId}|${state.wheel.stopAt}`;
@@ -536,8 +631,13 @@
         case 'faceoff_end': if (b.faceoff.award && b.faceoff.award.winners.length) setTimeout(S.jackpot, 400); break;
         case 'tiebreak': S.danger(); break;
         case 'final': S.drumroll(1.5); setTimeout(S.fanfare, 1500); break;
+        case 'rules': S.fanfare(); break;
+        case 'awards': S.drumroll(0.8); setTimeout(S.bigReveal, 800); break;
       }
     }
+    if (b.phase === 'awards' && a.phase === 'awards' && b.awards.idx !== a.awards.idx) { S.drumroll(0.8); setTimeout(S.bigReveal, 800); }
+    if (!a.paused && b.paused) S.fanfare();
+    if (a.paused && !b.paused) S.whoosh();
     if (b.phase === 'spinning' && a.phase === 'spinning' && !a.wheel.stopAt && b.wheel.stopAt) { /* slowing */ }
     if (b.phase === 'spinning' && (a.phase !== 'spinning' || a.wheel.spinId !== b.wheel.spinId)) { S.whoosh(); lastWedgeIdx = null; }
     if (b.phase === 'faceoff' && a.phase === 'faceoff') {

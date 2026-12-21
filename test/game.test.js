@@ -139,3 +139,35 @@ test('mystery only becomes effects that work after the answers, and only ones on
   for (let i = 0; i < 50; i++) assert.equal(G.resolveMystery(wheel), 'triple');
   assert.equal(G.resolveMystery(['normal', 'mystery', 'fastest']), 'double');
 });
+
+test('places: tied teams share a place', () => {
+  assert.deepEqual(G.places({ a: 100, b: 80, c: 80, d: 50 }), { a: 1, b: 2, c: 2, d: 4 });
+});
+
+test('awards from a game log', () => {
+  const tm = [
+    { id: 'a', name: 'A', score: 90 }, { id: 'b', name: 'B', score: 40 }, { id: 'c', name: 'C', score: 20 },
+  ];
+  const q = (deltas, credits, extra = {}) => ({ round: 1, category: 'Cat', deltas, credits, ...extra });
+  const log = [
+    q({ a: 0, b: 30, c: 10 }, { a: 0, b: 1, c: 1 }),
+    q({ a: 10, b: 0, c: 10 }, { a: 1, b: 0, c: 1 }),
+    q({ a: 50, b: 10, c: -10 }, { a: 1, b: 1, c: 0 }, { pot: { a: 40, b: 0, c: 0 } }),
+    q({ a: 30, b: 0, c: 10 }, { a: 1, b: 0, c: 1 }),
+  ];
+  const faceoff = { correct: { a: 1, b: 3 }, nominees: { b: 'Sam' }, award: { winners: ['b'], each: 25 } };
+  const awards = G.computeAwards(log, tm, faceoff, { questionsPerRound: 1 });
+  const by = Object.fromEntries(awards.map((x) => [x.key, x]));
+  assert.deepEqual(by.brains.teamIds, ['a', 'c']); // 3 correct each
+  assert.deepEqual(by.streak.teamIds, ['a']); // a: 3 in a row
+  assert.equal(by.haul.detail.startsWith('+50'), true);
+  assert.deepEqual(by.jackpot.teamIds, ['a']); // 40 beats 25
+  assert.deepEqual(by.ouch.teamIds, ['c']);
+  assert.equal(by.faceoff.player, 'Sam');
+  // a was 3rd after question 1 and finished 1st
+  assert.deepEqual(by.comeback.teamIds, ['a']);
+});
+
+test('no awards for an empty game', () => {
+  assert.deepEqual(G.computeAwards([], [{ id: 'a', name: 'A', score: 0 }], null), []);
+});
