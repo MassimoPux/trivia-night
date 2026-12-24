@@ -82,6 +82,8 @@
     return level ? `<div class="flames l${level}">${'<i></i>'.repeat(level)}</div>` : '';
   }
 
+  const winnersOf = (q) => state.teams.filter((t) => G.credit(q.results[t.id]) > 0).length;
+
   // ---- screens ----
   function view() {
     const s = state;
@@ -202,19 +204,20 @@
           ${q.question.image ? `<img class="reveal-shot pop" src="${shotUrl(q.question)}" alt="">` : `<p class="sub">${esc(q.question.question)}</p>`}
           <div class="answer pop">${esc(q.question.answer)}${q.question.artist ? `<div class="artist">by ${esc(q.question.artist)}</div>` : ''}</div>
           ${q.mysteryAs ? `<div class="mystery-reveal pop" style="--wc:${W(q.mysteryAs).color}">MYSTERY WAS… <b>${W(q.mysteryAs).label}!</b></div>` : ''}
-          ${q.jackpotPaid ? `<div class="jackpot-win pop">JACKPOT! +${q.jackpotEach} each</div>` : ''}
+          ${q.jackpotPaid ? `<div class="jackpot-win pop">JACKPOT! ${new Set(s.teams.map((x) => G.credit(q.results[x.id])).filter((c) => c > 0)).size > 1 ? `${q.jackpotPaid} shared out` : `+${q.jackpotEach}${winnersOf(q) > 1 ? ' each' : ''}`}</div>` : ''}
           ${q.practice ? '<div class="followup-note pop">That was just practice. Round 1 is next!</div>' : ''}
           ${q.followupFor ? `<div class="followup-note pop">Follow-up question coming for ${q.followupFor.map((id) => esc(teamById(id).name)).join(', ')}!</div>` : ''}
           <div class="results">${s.teams.map((t, i) => {
             const cr = G.credit(q.results[t.id]);
             const ok = cr > 0;
+            const out = q.eligibleIds && !q.eligibleIds.includes(t.id); // sat out a follow-up
             const r = q.results[t.id];
             const part = cr > 0 && cr < 1 ? `<small>${r.song ? 'SONG' : 'ARTIST'} ONLY</small>` : '';
             const d = q.deltas[t.id];
             const first = q.modifier === 'fastest' && q.firstTeamId === t.id;
-            return `<div class="res-tile ${ok ? 'ok' : 'bad'} flip" style="--tc:${t.color}; animation-delay:${0.6 + i * 0.25}s">
+            return `<div class="res-tile ${ok ? 'ok' : 'bad'} ${out ? 'out' : ''} flip" style="--tc:${t.color}; animation-delay:${0.6 + i * 0.25}s">
               <div class="res-name">${esc(t.name)}</div>
-              <div class="res-mark">${ok ? '✓' : '✗'}${part}${first ? '<small>FIRST!</small>' : ''}</div>
+              <div class="res-mark">${out ? '–' : ok ? '✓' : '✗'}${part}${first ? '<small>FIRST!</small>' : ''}</div>
               ${q.practice ? '' : `<div class="res-delta ${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d ? fmt(d) : '0'}</div>
               <div class="res-total" data-count-from="${t.score - (d || 0)}" data-count-to="${t.score}" data-count-delay="${1200 + i * 250}">${t.score - (d || 0)}</div>`}
             </div>`;
@@ -308,6 +311,24 @@
       }).join('')}
     </div>`;
   }
+
+  // Long questions and answers: shrink the big text (and the movie shot on the answer
+  // screen) until everything fits, so nothing gets pushed off the bottom of the TV.
+  const FIT = { '.qtext': 80, '.qtext.small': 70, '.qtext.shot': 46, '.answer': 120, '.fo-q': 80 };
+  function fitScreen() {
+    const texts = Object.entries(FIT).flatMap(([sel, px]) => [...screenEl.querySelectorAll(sel)].map((el) => [el, px]));
+    const shot = screenEl.querySelector('.reveal-shot');
+    if (!texts.length) return;
+    const last = screenEl.querySelector('.results, .strip, .lineup') || texts[texts.length - 1][0];
+    const fits = () => last.offsetTop + last.offsetHeight <= 1066
+      && texts.every(([el]) => (!el.matches('.qtext') || el.scrollHeight <= el.clientHeight + 2) && el.scrollWidth <= el.clientWidth + 2);
+    for (let k = 1; k >= 0.4; k -= 0.05) {
+      for (const [el, px] of texts) el.style.fontSize = k === 1 ? '' : Math.round(px * k) + 'px';
+      if (shot) shot.style.height = k === 1 ? '' : Math.round(300 * k) + 'px';
+      if (fits()) return;
+    }
+  }
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { if (state) fitScreen(); });
 
   // numbers that roll from one value to another (scores on the reveal and scoreboard)
   function countUp(root) {
@@ -499,7 +520,7 @@
       if (bu) bu.classList.toggle('show', rem <= 0);
       // last 10 seconds: clock ticks that speed up
       if (t.pausedRemaining == null && !t.waitingClip && !state.paused) {
-        if (t.bomb) bombTicks(rem); else clockTicks(rem, 10000);
+        if (t.bomb) { if (rem < t.total) bombTicks(rem); } else clockTicks(rem, 10000);
       }
       if (sec !== lastBeepSecond) {
         if (lastBeepSecond !== null && lastBeepSecond > 0 && sec === 0) (t.early ? S.allDone : t.bomb ? S.boom : S.buzzer)();
@@ -558,20 +579,23 @@
     const s = state;
     const c = s && s.phase === 'question' && s.current;
     if (s && s.paused) { if (clipAudio) clipAudio.pause(); return; }
-    if (!c || !c.clip || !c.question.audio) { if (clipAudio && s && s.phase !== 'question') { clipAudio.pause(); } return; }
-    const key = `${c.question.id}|${c.clip.playId}`;
+    // no clip playing now (moved on, or the question was swapped): stop the old one
+    if (!c || !c.clip || !c.question.audio) { if (clipAudio) clipAudio.pause(); playedClipKey = null; return; }
+    const key = `${c.question.id}|${c.clip.playId}|${c.clip.startedAt}`; // startedAt moves on after a break
     if (key === playedClipKey) return;
     playedClipKey = key;
     const late = (net.now() - c.clip.startedAt) / 1000;
     if (late > c.question.duration) return; // joined after it finished
     if (clipAudio) clipAudio.pause();
-    clipAudio = new Audio('/audio/' + encodeURIComponent(c.question.audio));
+    const audio = clipAudio = new Audio('/audio/' + encodeURIComponent(c.question.audio));
     clipAudio.preload = 'auto';
+    const current = () => audio === clipAudio && playedClipKey === key && !(state && state.paused);
     const go = () => {
+      if (!current()) return;
       const off = (net.now() - c.clip.startedAt) / 1000;
       if (off >= c.question.duration) return;
-      if (off > 0.05) { try { clipAudio.currentTime = off; } catch (e) {} clipAudio.play().catch(() => {}); }
-      else setTimeout(() => clipAudio.play().catch(() => {}), Math.max(0, -off * 1000));
+      if (off > 0.05) { try { audio.currentTime = off; } catch (e) {} audio.play().catch(() => {}); }
+      else setTimeout(() => { if (current()) audio.play().catch(() => {}); }, Math.max(0, -off * 1000));
     };
     if (clipAudio.readyState >= 1) go(); else clipAudio.addEventListener('loadedmetadata', go, { once: true });
     clipAudio.load();
@@ -582,6 +606,7 @@
     // re-render the screen only when something visible changed
     const copy = { ...s };
     delete copy.version;
+    delete copy.at;
     if (copy.timer) copy.timer = { ...copy.timer, endsAt: 0, pausedRemaining: copy.timer.pausedRemaining == null ? null : 1 };
     if (copy.current) copy.current = { ...copy.current, results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null, clip: null };
     copy.overlay = null;
@@ -601,7 +626,7 @@
       // if drawing failed, keep the key unset so the next update tries again
       renderedKey = html == null ? '' : key;
       screenEl.className = 'phase-' + state.phase;
-      if (html != null) { screenEl.innerHTML = html; countUp(screenEl); }
+      if (html != null) { screenEl.innerHTML = html; fitScreen(); countUp(screenEl); }
       if (state.phase === 'final') confetti();
       if (state.phase === 'spinning' && G.wheelLanded(state.wheel, net.now())) {
         landedKey = `${state.wheel.spinId}|${state.wheel.stopAt}`;

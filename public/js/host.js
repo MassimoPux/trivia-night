@@ -37,6 +37,7 @@
     return {
       gameId: Math.random().toString(36).slice(2, 10),
       version: 1,
+      at: 0, // server time of the last change; the newest game wins when a phone reconnects
       phase: 'lobby',
       settings: { ...G.DEFAULT_SETTINGS },
       teams: [],
@@ -77,6 +78,9 @@
       save(LS_HISTORY, history);
     }
     next.version = (state.version || 0) + 1;
+    next.at = now();
+    // scores shown on top of the TV get out of the way when the game moves on
+    if (next.phase !== state.phase) next.overlay = null;
     state = next;
     save(LS_STATE, state);
     net.send({ type: 'state', state });
@@ -94,12 +98,46 @@
     if (!history.length) return;
     const prev = history.pop();
     save(LS_HISTORY, history);
+    keepLive(prev, state);
     prev.version = (state.version || 0) + 1;
+    prev.at = now();
     state = prev;
     save(LS_STATE, state);
     net.send({ type: 'state', state });
     toast('Undone');
     render();
+  }
+
+  // Undo must not rewind things that kept going since the saved step: the clock,
+  // breaks, answer marks and the spinning wheel.
+  function keepLive(prev, cur) {
+    prev.overlay = prev.phase === cur.phase ? cur.overlay : null;
+    const sameQuestion = prev.phase === 'question' && cur.phase === 'question' && prev.current.question.key === cur.current.question.key;
+    if (sameQuestion) {
+      prev.current = cur.current;
+      prev.timer = cur.timer;
+      prev.paused = cur.paused;
+    } else if (prev.phase === 'faceoff' && cur.phase === 'faceoff') {
+      prev.faceoff.endsAt = cur.faceoff.endsAt;
+      prev.faceoff.pausedRemaining = cur.faceoff.pausedRemaining;
+      prev.paused = cur.paused;
+    } else if (prev.phase === cur.phase && prev.phase !== 'question') {
+      if (prev.phase === 'spinning') { prev.wheel = cur.wheel; prev.current = cur.current; }
+      prev.paused = cur.paused;
+    } else if (prev.paused) {
+      resume(prev);
+    }
+  }
+
+  // end a break: frozen clocks and a half-played song carry on where they stopped
+  function resume(s) {
+    const t = s.phase === 'question' ? s.timer : null;
+    const f = s.phase === 'faceoff' ? s.faceoff : null;
+    const clip = s.phase === 'question' && s.current.clip;
+    if (t && s.paused.timerWasRunning && t.pausedRemaining != null) { t.endsAt = now() + t.pausedRemaining; t.pausedRemaining = null; }
+    if (f && f.pausedRemaining != null) { f.endsAt = now() + f.pausedRemaining; f.pausedRemaining = null; }
+    if (clip && clip.startedAt + s.current.question.duration * 1000 > s.paused.at) clip.startedAt += now() - s.paused.at;
+    s.paused = null;
   }
 
   function fx(name) { net.send({ type: 'fx', fx: name }); }
@@ -182,14 +220,11 @@
   // a song clip's timer waits until the host first plays the clip
   function newTimer(s, q) {
     const mod = s.current && s.current.modifier;
-    if (mod === 'timebomb' && !(q && q.audio)) {
-      // secret fuse: somewhere between 15 and 45 seconds
-      const total = (15 + Math.floor(Math.random() * 31)) * 1000;
-      return { endsAt: now() + total, pausedRemaining: null, total, bomb: true };
-    }
-    const total = (mod === 'rapid' ? 15 : s.settings.answerSeconds) * 1000;
-    if (q && q.audio) return { endsAt: null, pausedRemaining: total, total, waitingClip: true };
-    return { endsAt: now() + total, pausedRemaining: null, total };
+    const bomb = mod === 'timebomb';
+    // time bomb: a secret fuse, somewhere between 15 and 45 seconds
+    const total = (bomb ? 15 + Math.floor(Math.random() * 31) : mod === 'rapid' ? 15 : s.settings.answerSeconds) * 1000;
+    if (q && q.audio) return { endsAt: null, pausedRemaining: total, total, bomb, waitingClip: true };
+    return { endsAt: now() + total, pausedRemaining: null, total, bomb };
   }
   // every hot category gets one more flame
   function heatWave(s) {
@@ -327,6 +362,8 @@
         w.jitter = Math.random() * 2 - 1;
         w.restAngle = G.wheelFinalAngle(w) % 360;
         s.current = { modifier: w.wedges[w.resultIndex], chooserId: chooser(s).id, ownerId: (w.owners || [])[w.resultIndex] || null };
+        // settled now, so undoing and re-scoring can't change what the Mystery was
+        if (s.current.modifier === 'mystery') s.current.mysteryPick = G.resolveMystery(w.wedges);
       }, { undoable: false });
     },
     showCategories() {
@@ -375,6 +412,8 @@
         s.asked = (s.asked || []).concat(q.key);
         s.current.question = q;
         s.current.clip = null;
+        s.current.results = {}; // marks belonged to the old question
+        s.current.firstTeamId = null;
         s.timer = newTimer(s, q);
       });
     },
@@ -387,7 +426,7 @@
         s.current.clip = { playId: prevId + 1, startedAt: t + 400 };
         // first play: the answer timer starts when the clip ends; replays leave it alone
         if (s.timer && s.timer.waitingClip) {
-          s.timer = { endsAt: t + 400 + q.duration * 1000 + s.timer.total, pausedRemaining: null, total: s.timer.total };
+          s.timer = { endsAt: t + 400 + q.duration * 1000 + s.timer.total, pausedRemaining: null, total: s.timer.total, bomb: s.timer.bomb };
         }
       }, { undoable: false });
     },
@@ -398,9 +437,7 @@
         const t = s.phase === 'question' ? s.timer : null;
         const f = s.phase === 'faceoff' ? s.faceoff : null;
         if (s.paused) {
-          if (t && s.paused.timerWasRunning && t.pausedRemaining != null) { t.endsAt = now() + t.pausedRemaining; t.pausedRemaining = null; }
-          if (f && f.pausedRemaining != null) { f.endsAt = now() + f.pausedRemaining; f.pausedRemaining = null; }
-          s.paused = null;
+          resume(s);
         } else {
           s.paused = { at: now(), timerWasRunning: false };
           if (t && !t.waitingClip && t.pausedRemaining == null && t.endsAt > now()) { t.pausedRemaining = t.endsAt - now(); s.paused.timerWasRunning = true; }
@@ -414,6 +451,7 @@
         if (t.pausedRemaining != null) t.pausedRemaining += 15000;
         else t.endsAt = Math.max(t.endsAt, now()) + 15000;
         t.total += 15000;
+        t.early = false;
       }, { undoable: false });
     },
     endTimer() {
@@ -463,7 +501,7 @@
       act((s) => {
         const c = s.current;
         if (c.modifier === 'mystery') {
-          c.mysteryAs = G.resolveMystery(s.wheel.wedges);
+          c.mysteryAs = c.mysteryPick || G.resolveMystery(s.wheel.wedges);
           if (c.mysteryAs === 'doubledown') {
             const i = s.wheel.wedges.indexOf('doubledown');
             c.ownerId = (s.wheel.owners || [])[i] || null;
@@ -586,6 +624,7 @@
       act((s) => { A.faceoffNext(s, { teamId: null, answer: s.faceoff.q.answer, at: now() }); });
     },
     endFaceoff() {
+      markUsed(state.faceoff.q && state.faceoff.q.id);
       act((s) => {
         const award = G.faceoffJackpot(s.faceoff.correct, s.teams, s.jackpot);
         award.winners.forEach((id) => { teamById(s, id).score += award.each; });
@@ -621,6 +660,7 @@
     },
     tiebreakAnswer() { act((s) => { s.tiebreak.showAnswer = true; }); },
     tiebreakWinner(id) {
+      markUsed(state.tiebreak.q && state.tiebreak.q.id);
       act((s) => { s.final = { winnerIds: [id], viaTiebreak: true }; s.phase = 'final'; });
     },
     adjust(teamId, d) {
@@ -633,7 +673,10 @@
       if (!confirm('Start a new game? Scores will be cleared. Teams are kept.')) return;
       act((s) => {
         const keep = s.teams.map((t) => ({ ...t, score: 0 }));
+        const settings = s.settings;
         Object.assign(s, freshState());
+        s.settings = settings;
+        s.jackpot = settings.jackpotStart;
         s.teams = keep;
         s.phase = keep.length ? 'teams' : 'lobby';
       });
@@ -649,9 +692,10 @@
     },
     reloadQuestions() { net.send({ type: 'reload_questions' }); toast('Reloading questions'); },
     setSetting(key, val) {
-      const n = Number(val);
+      const n = Math.round(Number(val));
       if (!Number.isFinite(n) || n <= 0) return;
-      act((s) => { s.settings[key] = n; }, { undoable: false });
+      // no redraw: it would swallow the tap on Close or on the next box
+      act((s) => { s.settings[key] = n; }, { undoable: false, rerender: false });
     },
     fullscreenTip() { toast('On the TV computer, click the TV page once, then press F11'); },
   };
@@ -1040,9 +1084,23 @@
   keepAwake();
 
   // ---- events ----
+  // Buttons that move the game along. For a moment after one is tapped, other taps
+  // are ignored, so an accidental double tap can't hit the next screen's button.
+  const STEPS = new Set(['makeTeams', 'lockTeams', 'backToLobby', 'toRound1', 'startPractice', 'startDraft', 'draftPick', 'toTurn', 'spin', 'stop',
+    'showCategories', 'choose', 'swap', 'reveal', 'startFollowup', 'nextQuestion', 'afterScoreboard', 'startFaceoff', 'foCorrect', 'foSkip',
+    'endFaceoff', 'startAwards', 'nextAward', 'toFinal', 'tbWinner']);
+  const DOUBLE_TAP_MS = 400;
+  let lastStepAt = 0;
+  // what still works while the TV shows the break screen
+  const OK_PAUSED = new Set(['menu', 'scores', 'undo', 'overlay', 'adjust', 'pause', 'mark', 'markPart', 'first',
+    'newGame', 'resetEverything', 'resetUsed', 'reloadQuestions']);
+
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]');
     if (!b || b.disabled) return;
+    if (Date.now() - lastStepAt < DOUBLE_TAP_MS) return;
+    if (state.paused && !OK_PAUSED.has(b.dataset.a)) return toast('The game is paused. Tap Resume first');
+    if (STEPS.has(b.dataset.a)) lastStepAt = Date.now();
     const id = b.dataset.id;
     switch (b.dataset.a) {
       case 'menu': menuOpen = !menuOpen; render(); break;
@@ -1108,10 +1166,15 @@
     const t = e.target;
     if (t.dataset.rename) A.rename(t.dataset.rename, t.value);
     if (t.dataset.nominee) A.setNominee(t.dataset.nominee, t.value);
-    if (t.dataset.setting) A.setSetting(t.dataset.setting, t.value);
+    if (t.dataset.setting) { A.setSetting(t.dataset.setting, t.value); t.value = state.settings[t.dataset.setting]; }
   });
 
   // ---- connection ----
+  function adopt(remote) {
+    if (remote.gameId !== state.gameId) { history = []; save(LS_HISTORY, history); }
+    state = remote;
+    save(LS_STATE, state);
+  }
   const net = new Net({
     role: 'host',
     pin: localStorage.getItem(LS_PIN) || '',
@@ -1119,14 +1182,17 @@
     onWelcome(msg) {
       if (msg.questions) questions = msg.questions;
       const remote = msg.state;
-      if (remote && remote.gameId === state.gameId && remote.version > state.version) {
-        state = remote; save(LS_STATE, state);
+      const newer = remote && (remote.gameId === state.gameId ? remote.version > state.version : (remote.at || 0) > (state.at || 0));
+      if (newer) {
+        adopt(remote);
       } else {
         // server is empty (restarted) or behind: send our copy
         net.send({ type: 'state', state });
       }
       render();
     },
+    // another phone or browser with the remote open made a move: follow it
+    onState(remote) { if (remote) { adopt(remote); render(); } },
     onQuestions(qs) { questions = qs; toast(`${qs.length} questions loaded`); render(); },
     onPresence(p) { tvCount = p.tvs; const el = document.querySelector('.tvs'); if (el) { el.textContent = `TV ${tvCount ? '✓' : '✗'}`; el.classList.toggle('none', !tvCount); } },
     onAuthError() {

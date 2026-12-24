@@ -58,8 +58,14 @@ const MIME = {
 const ROUTES = { '/': 'index.html', '/tv': 'tv.html', '/host': 'host.html' };
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  let pathname = decodeURIComponent(url.pathname);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  } catch {
+    // a garbled address (often a bot) must never take the server down
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    return res.end('Bad request');
+  }
 
   if (pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -132,10 +138,12 @@ wss.on('connection', (ws) => {
   ws.role = 'unknown';
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('error', () => ws.terminate()); // corrupt data: drop this connection only
 
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
 
     switch (msg.type) {
       case 'hello': {
