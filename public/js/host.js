@@ -24,6 +24,8 @@
   let scoresOpen = false;
   let draftPlayers = localStorage.getItem(LS_PLAYERS) || '';
   let draftTeamCount = 4;
+  let picked = null; // player being edited on the teams screen: { teamId, idx, name, swap }
+  let addingTo = null; // team whose "add player" box is open
   let faceoffTimeUpHandled = false;
 
   function load(key) {
@@ -68,6 +70,12 @@
   const now = () => net.now();
   const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 150; };
   const teamById = (s, id) => s.teams.find((t) => t.id === id);
+  const splitNames = (text) => text.split(/[\n,]+/).map((p) => p.trim()).filter(Boolean);
+  // the player being edited, or null if the teams changed underneath (undo, re-shuffle, second remote)
+  const pickedPlayer = () => {
+    const t = picked && state.phase === 'teams' && teamById(state, picked.teamId);
+    return t && t.players[picked.idx] === picked.name ? picked : null;
+  };
   const chooser = (s) => teamById(s, s.order[s.turnIndex % Math.max(1, s.order.length)]);
 
   // ---- committing state ----
@@ -239,7 +247,7 @@
   // ---- game actions ----
   const A = {
     makeTeams() {
-      const players = draftPlayers.split(/[\n,]+/).map((p) => p.trim()).filter(Boolean);
+      const players = splitNames(draftPlayers);
       localStorage.setItem(LS_PLAYERS, draftPlayers);
       if (players.length < draftTeamCount) return toast(`Add at least ${draftTeamCount} players`);
       act((s) => {
@@ -265,14 +273,52 @@
     rename(id, name) {
       act((s) => { const t = teamById(s, id); if (!t || !name.trim()) return false; t.name = name.trim(); }, { rerender: false });
     },
-    movePlayer(teamId, idx) {
-      act((s) => {
-        const from = s.teams.findIndex((t) => t.id === teamId);
-        const [p] = s.teams[from].players.splice(idx, 1);
-        s.teams[(from + 1) % s.teams.length].players.push(p);
-      });
+    // tap a player to edit them; in swap mode, tap the player they trade places with
+    pickPlayer(teamId, idx) {
+      const p = pickedPlayer();
+      addingTo = null;
+      if (p && p.swap && p.teamId !== teamId) {
+        picked = null;
+        act((s) => G.swapPlayers(s.teams, p.teamId, p.idx, teamId, idx));
+        return;
+      }
+      const same = p && p.teamId === teamId && p.idx === idx;
+      picked = same ? null : { teamId, idx, name: teamById(state, teamId).players[idx], swap: false };
+      render();
     },
-    backToLobby() { act((s) => { s.phase = 'lobby'; }); },
+    movePlayer(toId) {
+      const p = pickedPlayer();
+      picked = null;
+      if (!p) return render();
+      act((s) => G.movePlayer(s.teams, p.teamId, p.idx, toId));
+    },
+    renamePlayer(name) {
+      const p = pickedPlayer();
+      if (!p || !name.trim() || name.trim() === p.name) return false;
+      picked = { ...p, name: name.trim() };
+      act((s) => { teamById(s, p.teamId).players[p.idx] = name.trim(); }, { rerender: false });
+      return true;
+    },
+    removePlayer() {
+      const p = pickedPlayer();
+      picked = null;
+      if (!p) return render();
+      act((s) => { teamById(s, p.teamId).players.splice(p.idx, 1); });
+      toast(`${p.name} removed`);
+    },
+    addPlayers(teamId, text) {
+      const names = splitNames(text);
+      if (!names.length) return toast('Type a name first');
+      act((s) => { teamById(s, teamId).players.push(...names); });
+      const box = document.getElementById('addname');
+      if (box) box.focus(); // ready for the next name
+    },
+    backToLobby() {
+      // keep the player list in step with edits made on the teams screen
+      draftPlayers = state.teams.flatMap((t) => t.players).join('\n');
+      localStorage.setItem(LS_PLAYERS, draftPlayers);
+      act((s) => { s.phase = 'lobby'; });
+    },
     lockTeams() {
       if (!mainQs().length) return toast('No questions loaded yet');
       act((s) => {
@@ -832,6 +878,37 @@
           <p class="muted">Lighter runs smoother on a smart TV's own browser. Automatic picks it for smart TVs.</p>`;
   }
 
+  function teamPlayers(t) {
+    const p = pickedPlayer();
+    const mine = p && p.teamId === t.id;
+    const swapTarget = p && p.swap && !mine;
+    const adding = addingTo === t.id;
+    return `
+              <div class="chips">
+                ${t.players.map((name, i) => `<button class="chip ${mine && p.idx === i ? 'on' : ''} ${swapTarget ? 'target' : ''}" data-a="player" data-id="${t.id}" data-i="${i}">${esc(name)}</button>`).join('')}
+                <button class="chip add" data-a="addOpen" data-id="${t.id}">${adding ? 'Close' : '+ Add'}</button>
+              </div>
+              ${adding ? `
+              <div class="pedit row">
+                <input id="addname" data-id="${t.id}" placeholder="New player's name" autocomplete="off" enterkeyhint="done">
+                <button class="primary" data-a="addPlayer" data-id="${t.id}">Add</button>
+              </div>` : ''}
+              ${mine ? `
+              <div class="pedit">
+                ${p.swap ? `<p class="gold">Now tap the player to swap with ${esc(p.name)}.</p>
+                <button data-a="swapMode">Cancel swap</button>` : `
+                <label class="lbl" for="pname">Name</label>
+                <input id="pname" value="${esc(p.name)}" autocomplete="off" enterkeyhint="done">
+                <span class="lbl">Move to</span>
+                <div class="moves">${state.teams.filter((o) => o.id !== t.id).map((o) => `<button style="border-color:${o.color}" data-a="moveTo" data-id="${o.id}">${esc(o.name)} <small>(${o.players.length})</small></button>`).join('')}</div>
+                <div class="row">
+                  <button data-a="swapMode">⇄ Swap</button>
+                  <button data-a="removePlayer">Remove</button>
+                  <button data-a="closePlayer">Done</button>
+                </div>`}
+              </div>` : ''}`;
+  }
+
   function body() {
     const s = state;
     switch (s.phase) {
@@ -849,11 +926,11 @@
       case 'teams':
         return `
           <h2>Teams</h2>
-          <p class="muted">Tap a player to move them to the next team. Edit a team name by typing over it.</p>
+          <p class="muted">Tap a player to move, swap, rename or remove them. Edit a team name by typing over it.</p>
           ${s.teams.map((t) => `
             <div class="team-card" style="--tc:${t.color}">
               <input class="tname" data-rename="${t.id}" value="${esc(t.name)}">
-              <div class="chips">${t.players.map((p, i) => `<button class="chip" data-a="move" data-id="${t.id}" data-i="${i}">${esc(p)}</button>`).join('')}</div>
+              ${teamPlayers(t)}
             </div>`).join('')}
           <div class="row">
             <button data-a="reshuffle">🔀 Re-shuffle</button>
@@ -1124,7 +1201,20 @@
       case 'makeTeams': A.makeTeams(); break;
       case 'reshuffle': A.reshuffle(); break;
       case 'newNames': A.newNames(); break;
-      case 'move': A.movePlayer(id, Number(b.dataset.i)); break;
+      case 'player': A.pickPlayer(id, Number(b.dataset.i)); break;
+      case 'moveTo': A.movePlayer(id); break;
+      case 'swapMode': if (picked) picked.swap = !picked.swap; render(); break;
+      case 'removePlayer': A.removePlayer(); break;
+      case 'closePlayer': picked = null; render(); break;
+      case 'addOpen': {
+        addingTo = addingTo === id ? null : id;
+        picked = null;
+        render();
+        const box = document.getElementById('addname');
+        if (box) box.focus();
+        break;
+      }
+      case 'addPlayer': A.addPlayers(id, document.getElementById('addname').value); break;
       case 'backToLobby': A.backToLobby(); break;
       case 'lockTeams': A.lockTeams(); break;
       case 'toTurn': A.toTurn(); break;
@@ -1174,10 +1264,21 @@
 
   app.addEventListener('input', (e) => {
     if (e.target.id === 'players') { draftPlayers = e.target.value; localStorage.setItem(LS_PLAYERS, draftPlayers); }
+    // show the new name as it is typed, so nothing shifts under the next tap
+    if (e.target.id === 'pname') { const el = document.querySelector('.chip.on'); if (el) el.textContent = e.target.value; }
+  });
+  app.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.target.id === 'addname') A.addPlayers(e.target.dataset.id, e.target.value);
+    if (e.target.id === 'pname') e.target.blur(); // saves through the change event
   });
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.rename) A.rename(t.dataset.rename, t.value);
+    if (t.id === 'pname' && !A.renamePlayer(t.value)) {
+      const p = pickedPlayer(), el = document.querySelector('.chip.on');
+      if (p) { t.value = p.name; if (el) el.textContent = p.name; }
+    }
     if (t.dataset.nominee) A.setNominee(t.dataset.nominee, t.value);
     if (t.dataset.setting) { A.setSetting(t.dataset.setting, t.value); t.value = state.settings[t.dataset.setting]; }
   });

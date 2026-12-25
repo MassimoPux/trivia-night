@@ -171,3 +171,15 @@ test('awards from a game log', () => {
 test('no awards for an empty game', () => {
   assert.deepEqual(G.computeAwards([], [{ id: 'a', name: 'A', score: 0 }], null), []);
 });
+
+test('players can be moved and swapped between teams by hand', () => {
+  const teams = [{ id: 't1', players: ['A', 'B'] }, { id: 't2', players: ['C'] }, { id: 't3', players: [] }];
+  assert.equal(G.movePlayer(teams, 't1', 0, 't3'), true);
+  assert.deepEqual(teams.map((t) => t.players), [['B'], ['C'], ['A']]);
+  assert.equal(G.swapPlayers(teams, 't2', 0, 't3', 0), true);
+  assert.deepEqual(teams.map((t) => t.players), [['B'], ['A'], ['C']]);
+  assert.equal(G.movePlayer(teams, 't1', 5, 't2'), false);
+  assert.equal(G.movePlayer(teams, 't1', 0, 't1'), false);
+  assert.equal(G.swapPlayers(teams, 't1', 0, 't1', 0), false);
+  assert.deepEqual(teams.map((t) => t.players), [['B'], ['A'], ['C']]);
+});
