@@ -657,6 +657,7 @@
     const copy = Object.assign({}, s);
     delete copy.version;
     delete copy.at;
+    delete copy.test; // holds the real game while the host tests
     if (copy.timer) copy.timer = Object.assign({}, copy.timer, { endsAt: 0, pausedRemaining: copy.timer.pausedRemaining == null ? null : 1 });
     if (copy.current) copy.current = Object.assign({}, copy.current, { results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null, clip: null });
     copy.overlay = null;
@@ -677,7 +678,7 @@
       try { html = view(); } catch (e) { console.error('render failed', e); html = null; }
       // if drawing failed, keep the key unset so the next update tries again
       renderedKey = html == null ? '' : key;
-      screenEl.className = 'phase-' + state.phase;
+      screenEl.className = 'phase-' + state.phase + (state.test ? ' testing' : '');
       if (html != null) { screenEl.innerHTML = html; fitScreen(); countUp(screenEl); }
       if (state.phase === 'final') confetti();
       if (state.phase === 'spinning' && G.wheelLanded(state.wheel, net.now())) {

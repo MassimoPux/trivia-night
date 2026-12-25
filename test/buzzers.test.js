@@ -49,7 +49,7 @@ test('a wrong answer passes to the next in line with a fresh countdown', () => {
 
 test('presses that must not count', () => {
   const { b, key } = setup(game({ locked: ['t3'] }));
-  b.press('p1', { key: 'g1|0|old', at: 4900 }); // the last question
+  b.press('p1', { key: 'g1|0|0|old', at: 4900 }); // the last question
   b.press('p1', { key, at: 900 }); // before the buzzers opened
   b.press('p3', { key, at: 4900 }); // already wrong
   b.press('stranger', { key, at: 4900 });
@@ -98,4 +98,14 @@ test('a phone that reconnects keeps its team; the old connection closing late ch
 test("players' phones never get the question or the answer", () => {
   const { b } = setup();
   assert.doesNotMatch(JSON.stringify(b.forPlayer('p1')), /SECRET/);
+});
+
+test('pretend buzzes work only in test mode, and only for teams without a phone', () => {
+  const { b, links } = setup();
+  b.leave('p3', links.p3);
+  b.pretend('t3');
+  assert.equal(b.waiting, null);
+  b.setState(game({}, { test: { back: {} } }));
+  b.pretend('t1'); b.pretend('t3'); b.settle();
+  assert.deepEqual(b.forScreens().list.map((x) => x.teamId), ['t3']);
 });

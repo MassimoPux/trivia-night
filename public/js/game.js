@@ -290,10 +290,10 @@
 
   // ---- face-off buzzers ----
   // Buzzes belong to one question. The key also separates games, so undoing back to an
-  // earlier question brings its buzzes back.
+  // earlier question brings its buzzes back. `run` changes every time a face-off starts.
   function faceoffKey(s) {
     if (!s || s.phase !== 'faceoff' || !s.faceoff || !s.faceoff.q) return null;
-    return `${s.gameId}|${s.faceoff.qNum || 1}|${s.faceoff.q.key || s.faceoff.q.id}`;
+    return `${s.gameId}|${s.faceoff.run || 0}|${s.faceoff.qNum || 1}|${s.faceoff.q.key || s.faceoff.q.id}`;
   }
   // buzz = { key, list: [{ teamId, at, seen }] } from the server, in buzzing order.
   // Returns that order for the question on screen, who may answer now, and since when.

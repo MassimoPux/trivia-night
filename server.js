@@ -231,6 +231,9 @@ wss.on('connection', (ws) => {
       case 'remove_player':
         if (ws.role === 'host') buzzers.remove(msg.teamId);
         break;
+      case 'pretend_buzz':
+        if (ws.role === 'host') buzzers.pretend(msg.teamId);
+        break;
       case 'reload_questions': {
         if (ws.role !== 'host') return;
         questions = loadQuestions();

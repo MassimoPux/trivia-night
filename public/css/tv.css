@@ -191,6 +191,8 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 .jackpot-note { font-size: 40px; color: var(--gold); }
 .fo { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 30px 80px; }
 .fo-top { display: flex; align-items: center; }
+/* the host is trying out the face-off */
+#screen.testing::after { content: "TEST"; position: absolute; left: 24px; bottom: 16px; padding: 4px 18px; border-radius: 12px; background: var(--red); color: #fff; font-size: 26px; font-weight: 900; }
 .fo-num { font-size: 30px; font-weight: 700; color: var(--muted); text-align: center; }
 .fo-num b { display: block; font-family: var(--display); font-weight: 400; font-size: 80px; line-height: 1.1; color: var(--gold); text-shadow: var(--retro-sm); white-space: nowrap; }
 .fo-num small { font-size: 44px; }

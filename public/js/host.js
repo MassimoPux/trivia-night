@@ -10,6 +10,7 @@
   const LS_USED = 'swt_used';
   const LS_PIN = 'swt_pin';
   const LS_PLAYERS = 'swt_players';
+  const LS_REALHIST = 'swt_realhist'; // undo steps of the real game while testing the face-off
   const LS_OFFCATS = 'swt_offcats'; // categories the host switched off (kept between games)
 
   let state = load(LS_STATE) || freshState();
@@ -150,6 +151,13 @@
     s.paused = null;
   }
 
+  // start a break
+  function freeze(s) {
+    const t = s.phase === 'question' ? s.timer : null;
+    s.paused = { at: now(), timerWasRunning: false };
+    if (t && !t.waitingClip && t.pausedRemaining == null && t.endsAt > now()) { t.pausedRemaining = t.endsAt - now(); s.paused.timerWasRunning = true; }
+  }
+
   function fx(name) { net.send({ type: 'fx', fx: name }); }
 
   // ---- questions ----
@@ -241,7 +249,7 @@
     for (const c of Object.keys(s.heat)) if (s.heat[c] > 0) s.heat[c] = Math.min(s.heat[c] + 1, s.settings.heatMaxLevel);
   }
   function markUsed(id) {
-    if (!id) return;
+    if (!id || state.test) return; // testing doesn't use up questions
     used.add(id);
     save(LS_USED, [...used]);
   }
@@ -486,12 +494,10 @@
     // A running answer timer is frozen meanwhile.
     togglePause() {
       act((s) => {
-        const t = s.phase === 'question' ? s.timer : null;
         if (s.paused) {
           resume(s);
         } else {
-          s.paused = { at: now(), timerWasRunning: false };
-          if (t && !t.waitingClip && t.pausedRemaining == null && t.endsAt > now()) { t.pausedRemaining = t.endsAt - now(); s.paused.timerWasRunning = true; }
+          freeze(s);
         }
       }, { undoable: false });
     },
@@ -650,6 +656,56 @@
         if (s.faceoff.joined) delete s.faceoff.joined[teamId];
       }, { undoable: false });
     },
+    // Try out the face-off on its own. The real game waits inside the test game
+    // (state.test.back), so it survives a refresh, a server restart or a second remote.
+    startTest() {
+      if (state.test) return;
+      const back = clone(state);
+      if (!['lobby', 'teams'].includes(back.phase) && !back.paused) freeze(back);
+      save(LS_REALHIST, { gameId: state.gameId, history });
+      history = []; save(LS_HISTORY, history);
+      const teams = back.teams.length ? back.teams : G.randomTeams(['Player 1', 'Player 2', 'Player 3', 'Player 4'], 4);
+      const s = freshState();
+      Object.assign(s, {
+        settings: clone(back.settings),
+        teams: teams.map((t) => ({ ...t, score: 0 })),
+        order: teams.map((t) => t.id),
+        jackpot: back.settings.jackpotStart,
+        round: back.settings.rounds,
+        faceoff: { nominees: {}, correct: {}, locked: [], q: null },
+        phase: 'faceoff_intro',
+        version: state.version,
+        test: { back },
+      });
+      handScoring = null; joinCode = false; menuOpen = false;
+      commit(s, { undoable: false });
+    },
+    againTest() {
+      act((s) => {
+        s.teams.forEach((t) => { t.score = 0; });
+        s.jackpot = s.settings.jackpotStart;
+        Object.assign(s.faceoff, { correct: {}, locked: [], q: null, last: null, award: null });
+        s.phase = 'faceoff_intro';
+      }, { undoable: false });
+      history = []; save(LS_HISTORY, history);
+      render();
+    },
+    endTest() {
+      if (!state.test) return;
+      const back = state.test.back;
+      back.settings = clone(state.settings); // settings changed while testing stay
+      const kept = load(LS_REALHIST);
+      history = kept && kept.gameId === back.gameId ? kept.history : [];
+      save(LS_HISTORY, history);
+      try { localStorage.removeItem(LS_REALHIST); } catch {}
+      handScoring = null; joinCode = false; menuOpen = false;
+      commit(back, { undoable: false });
+    },
+    // teams without a phone buzz at random moments within a second
+    pretendBuzz() {
+      state.teams.filter((t) => !buzz.players[t.id] && !state.faceoff.locked.includes(t.id))
+        .forEach((t) => setTimeout(() => net.send({ type: 'pretend_buzz', teamId: t.id }), Math.random() * 900));
+    },
     startFaceoff() {
       const q = pickQuestion('faceoff');
       if (!q) return toast('No face-off questions left');
@@ -658,6 +714,7 @@
         s.faceoff.correct = {};
         s.faceoff.locked = [];
         s.faceoff.q = q;
+        s.faceoff.run = Math.random().toString(36).slice(2, 8);
         s.faceoff.qNum = 1;
         s.faceoff.last = null;
         s.faceoff.award = null;
@@ -808,9 +865,11 @@
         ${inGame ? `<button class="icon ${s.paused ? 'on' : ''}" data-a="pause" title="Pause game">${s.paused ? '▶' : '⏸'}</button>` : ''}
         <button class="icon" data-a="menu">☰</button>
       </header>
-      ${s.paused ? `<div class="paused-bar"><span>⏸ Game paused. The TV is showing the break screen.</span><button class="primary" data-a="pause">▶ Resume game</button></div>` : ''}`;
+      ${s.paused ? `<div class="paused-bar"><span>⏸ Game paused. The TV is showing the break screen.</span><button class="primary" data-a="pause">▶ Resume game</button></div>` : ''}
+      ${s.test ? '<div class="test-bar"><span>Testing the face-off. Nothing here counts.</span><button data-a="endTest">End test</button></div>' : ''}`;
   }
   function phaseLabel(s) {
+    if (s.test) return 'FACE-OFF TEST';
     if (s.phase === 'rules') return 'How to play';
     if (s.current && s.current.practice && ['question', 'reveal'].includes(s.phase)) return 'Practice question';
     if (s.phase.startsWith('faceoff') || ['tiebreak', 'final', 'awards'].includes(s.phase)) return 'FINALE';
@@ -851,8 +910,9 @@
         <h3>Menu</h3>
         <button data-a="undo" ${history.length ? '' : 'disabled'}>↶ Undo last action</button>
         <button data-a="overlay">${state.overlay === 'scores' ? 'Hide' : 'Show'} scoreboard on TV</button>
+        ${state.test ? '<button data-a="endTest">End the face-off test</button>' : `<button data-a="startTest">Test the face-off</button>
         <button data-a="newGame">New game (keep teams)</button>
-        <button data-a="resetEverything" class="danger">Reset everything</button>
+        <button data-a="resetEverything" class="danger">Reset everything</button>`}
         <h4>Questions</h4>
         <p class="muted">${fresh} of ${total} questions unused · ${categories().length} categories</p>
         <button data-a="reloadQuestions">Reload questions</button>
@@ -1103,6 +1163,7 @@
           <div class="fo-head"><b>Question ${f.qNum} of ${s.settings.faceoffQuestions}</b><span class="muted">${phonesLine(s)}</span></div>
           ${f.q ? `<div class="qbox">${esc(f.q.question)}</div><div class="abox">Answer: <b>${esc(f.q.answer)}</b></div>` : '<p class="warn">Out of face-off questions!</p>'}
           ${buzzPanel(s)}
+          ${s.test && s.teams.some((t) => !buzz.players[t.id]) ? '<button class="big-ish" data-a="pretendBuzz">Pretend the teams without a phone buzz</button>' : ''}
           <div class="row"><button class="${allOut ? 'primary' : ''}" data-a="foSkip" ${f.q ? '' : 'disabled'}>${allOut ? 'Nobody got it, next' : 'Skip'} ⏭</button><button class="ghost" data-a="endFaceoff">End now</button></div>
           <button class="ghost big-ish" data-a="foHand">${hand ? 'Hide' : 'Show'} score by hand</button>
           ${hand ? s.teams.map((t) => {
@@ -1121,8 +1182,9 @@
           <h2>Face-off over!</h2>
           ${s.faceoff.last ? `<p class="muted">Last answer: ${esc(s.faceoff.last.answer)}</p>` : ''}
           ${a.winners.length ? `<p class="gold">Jackpot ${a.pot}: ${a.winners.map((id) => esc(teamById(s, id).name)).join(' & ')} get +${a.each}</p>` : '<p class="muted">No jackpot awarded.</p>'}
-          <button class="primary big" data-a="startAwards">🏅 Show the awards</button>
-          <button class="ghost" data-a="toFinal">Skip awards, reveal final scores</button>`;
+          ${s.test ? `<button class="primary big" data-a="againTest">Test it again</button>
+          <button class="big" data-a="endTest">End test${s.test.back.teams.length ? ', back to my game' : ''}</button>` : `<button class="primary big" data-a="startAwards">🏅 Show the awards</button>
+          <button class="ghost" data-a="toFinal">Skip awards, reveal final scores</button>`}`;
       }
       case 'tiebreak': {
         const tb = s.tiebreak;
@@ -1253,12 +1315,12 @@
   // are ignored, so an accidental double tap can't hit the next screen's button.
   const STEPS = new Set(['makeTeams', 'lockTeams', 'backToLobby', 'toRound1', 'startPractice', 'startDraft', 'draftPick', 'toTurn', 'spin', 'stop',
     'showCategories', 'choose', 'swap', 'reveal', 'startFollowup', 'nextQuestion', 'afterScoreboard', 'startFaceoff', 'foCorrect', 'foWrong', 'foSkip',
-    'endFaceoff', 'startAwards', 'nextAward', 'toFinal', 'tbWinner']);
+    'endFaceoff', 'startTest', 'endTest', 'againTest', 'startAwards', 'nextAward', 'toFinal', 'tbWinner']);
   const DOUBLE_TAP_MS = 400;
   let lastStepAt = 0;
   // what still works while the TV shows the break screen
   const OK_PAUSED = new Set(['menu', 'scores', 'undo', 'overlay', 'adjust', 'pause', 'mark', 'markPart', 'first',
-    'newGame', 'resetEverything', 'resetUsed', 'reloadQuestions']);
+    'newGame', 'resetEverything', 'resetUsed', 'reloadQuestions', 'startTest', 'endTest']);
 
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]');
@@ -1320,6 +1382,10 @@
       case 'nextQuestion': A.nextQuestion(); break;
       case 'afterScoreboard': A.afterScoreboard(); break;
       case 'startFaceoff': A.startFaceoff(); break;
+      case 'startTest': A.startTest(); break;
+      case 'againTest': A.againTest(); break;
+      case 'endTest': A.endTest(); break;
+      case 'pretendBuzz': A.pretendBuzz(); break;
       case 'foCorrect': A.faceoffCorrect(id); break;
       case 'foWrong': A.faceoffWrong(id); break;
       case 'foSkip': A.faceoffSkip(); break;
