@@ -8,9 +8,19 @@
   const overlayEl = document.getElementById('overlay');
   const statusEl = document.getElementById('status');
 
+  // Smart TVs have weak graphics, so they get a lighter show: no endless background
+  // animations and simple fades. The host can choose; "auto" goes by the browser.
+  const WEAK_TV = /Tizen|SMART-?TV|Web0S|WebOS|HbbTV|BRAVIA|GoogleTV|Android TV|AFT[A-Z]|CrKey/i.test(navigator.userAgent)
+    || !(window.CSS && CSS.supports('inset', '0'));
+  let LITE = false;
+  function setMode(mode) {
+    LITE = mode === 'lite' || (mode !== 'full' && WEAK_TV);
+    document.documentElement.classList.toggle('lite', LITE);
+  }
+  setMode('auto');
+
   let state = null;
   let prev = null;
-  let wheelCanvas = null;
   let lastWedgeIdx = null;
   let landedKey = null;
   let lastBeepSecond = null;
@@ -18,9 +28,7 @@
   let nextTickAt = 0;
   let tickAlt = false;
   let renderedKey = '';
-  let clipAudio = null;
   const shotUrl = (q) => '/img/movies/' + encodeURIComponent(q.image);
-  let playedClipKey = null;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const W = (k) => G.WEDGES[k] || { label: k, short: k, color: '#555', desc: '' };
@@ -133,7 +141,7 @@
       }
       case 'round_intro':
         return `${topBar()}<div class="split">
-          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          ${WHEEL}
           <div class="side">
             <h1 class="round-title">ROUND ${s.round}</h1>
             <p class="sub">${G.DRAFT_SLOTS} empty slots… time for the <b>WHEEL DRAFT!</b></p>
@@ -146,7 +154,7 @@
         const pickerId = done ? null : s.order[(s.round - 1 + d.pick) % (s.order.length || 1)];
         const p = pickerId && teamById(pickerId);
         return `${topBar()}<div class="split">
-          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          ${WHEEL}
           <div class="side draft">
             <h1 class="round-title">WHEEL DRAFT</h1>
             ${done ? '<p class="sub">The wheel is set. Let\'s play!</p>' : `
@@ -160,7 +168,7 @@
       case 'spinning': {
         const c = chooser();
         return `${topBar()}<div class="split">
-          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          ${WHEEL}
           <div class="side">
             <p class="sub">Choosing this time</p>
             <h1 class="chooser" style="color:${c.color}">${esc(c.name)}</h1>
@@ -342,12 +350,17 @@
       if (a === b) { el.textContent = b; return; }
       const dur = Math.min(1600, 500 + Math.abs(b - a) * 12);
       const t0 = performance.now() + wait;
-      let lastShown = a;
+      let lastShown = a, lastDraw = 0;
       const step = (now) => {
         if (!el.isConnected) return;
         const x = Math.max(0, Math.min(1, (now - t0) / dur));
         const v = Math.round(a + (b - a) * (1 - Math.pow(1 - x, 3)));
-        if (v !== lastShown) { el.textContent = v; lastShown = v; if (x < 1 && Math.random() < 0.35) S.tick(); }
+        // on a TV the number moves in bigger steps, as each change redraws the row
+        if (v !== lastShown && (!LITE || x === 1 || now - lastDraw > 120)) {
+          lastDraw = now;
+          el.textContent = v; lastShown = v;
+          if (x < 1 && Math.random() < 0.35) S.tick();
+        }
         if (x < 1) requestAnimationFrame(step);
         else { el.textContent = b; el.classList.add('counted'); }
       };
@@ -393,62 +406,51 @@
     const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
     return 0.299 * r + 0.587 * g + 0.114 * b < 150;
   }
-  function drawWheel(angle) {
-    const cv = document.getElementById('wheel');
-    if (!cv) return;
-    const ctx = cv.getContext('2d');
+  // The wheel is a picture (SVG) that gets turned with CSS. It is only redrawn when its
+  // wedges change, which is far less work for a smart TV than painting it every frame.
+  const at = (r, a) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+  function wheelSvg() {
     const wedges = state.wheel.wedges;
     const n = wedges.length;
-    const R = 430, cx = 450, cy = 450;
-    ctx.clearRect(0, 0, 900, 900);
-    ctx.save();
-    ctx.translate(cx, cy);
-    // outer ring
-    ctx.beginPath(); ctx.arc(0, 0, R + 14, 0, Math.PI * 2); ctx.fillStyle = '#5a2a10'; ctx.fill();
-    ctx.lineWidth = 8; ctx.strokeStyle = '#8a3b12'; ctx.stroke();
-    ctx.rotate((angle * Math.PI) / 180);
     const w = (Math.PI * 2) / n;
-    for (let i = 0; i < n; i++) {
+    const R = 430;
+    let out = `<circle r="${R + 14}" fill="#5a2a10" stroke="#8a3b12" stroke-width="8"/>`;
+    wedges.forEach((k, i) => {
       // wedge i spans clockwise from the top
       const a0 = -Math.PI / 2 + i * w, a1 = a0 + w;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a1); ctx.closePath();
-      ctx.fillStyle = wedges[i] === 'empty' ? '#7a4a2a' : W(wedges[i]).color; ctx.fill();
-      ctx.lineWidth = 5; ctx.strokeStyle = '#fff1d6'; ctx.stroke();
+      const color = k === 'empty' ? '#7a4a2a' : W(k).color;
+      out += `<path d="M0 0L${at(R, a0)}A${R} ${R} 0 0 1 ${at(R, a1)}z" fill="${color}" stroke="#fff1d6" stroke-width="5"/>`;
       // drafted wedges get a band in the colour of the team that picked them
       const owner = (state.wheel.owners || [])[i];
       const ot = owner && teamById(owner);
-      if (ot && wedges[i] !== 'empty') {
-        ctx.beginPath(); ctx.arc(0, 0, R - 9, a0 + 0.02, a1 - 0.02); ctx.lineWidth = 18; ctx.strokeStyle = ot.color; ctx.stroke();
-      }
-      ctx.save();
-      ctx.rotate(a0 + w / 2);
-      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = isDark(wedges[i] === 'empty' ? '#7a4a2a' : W(wedges[i]).color) ? '#fff1d6' : '#2a1206';
-      ctx.font = `900 ${n > 9 ? 40 : 46}px "Rubik", "Arial Black", sans-serif`;
-      ctx.fillText(W(wedges[i]).short, R - 34, 0);
-      ctx.restore();
-    }
-    // bulbs
+      if (ot && k !== 'empty') out += `<path d="M${at(R - 9, a0 + 0.02)}A${R - 9} ${R - 9} 0 0 1 ${at(R - 9, a1 - 0.02)}" fill="none" stroke="${ot.color}" stroke-width="18"/>`;
+      out += `<text transform="rotate(${((a0 + w / 2) * 180 / Math.PI).toFixed(2)})" x="${R - 34}" dy=".35em" text-anchor="end" font-size="${n > 9 ? 40 : 46}" fill="${isDark(color) ? '#fff1d6' : '#2a1206'}">${esc(W(k).short)}</text>`;
+    });
     for (let i = 0; i < n * 3; i++) {
-      const a = (i / (n * 3)) * Math.PI * 2;
-      ctx.beginPath(); ctx.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 7, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 ? '#fff1d6' : '#ffc93c'; ctx.fill();
+      const [x, y] = at(R + 1, (i / (n * 3)) * Math.PI * 2).split(' ');
+      out += `<circle cx="${x}" cy="${y}" r="7" fill="${i % 2 ? '#fff1d6' : '#ffc93c'}"/>`;
     }
-    ctx.restore();
-    // hub
-    ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2);
-    const g = ctx.createRadialGradient(cx - 20, cy - 20, 10, cx, cy, 70);
-    g.addColorStop(0, '#fff1d6'); g.addColorStop(1, '#fff1d6');
-    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 14; ctx.strokeStyle = '#e8432e'; ctx.stroke();
-    ctx.fillStyle = '#2a1206'; ctx.font = '36px "Shrikhand", Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('Spin', cx, cy + 4);
+    return `<svg viewBox="-450 -450 900 900" width="820" height="820">${out}</svg>`;
+  }
+  const WHEEL = `<div class="wheel-wrap"><div class="wheel-shadow"></div><div id="wheel"></div><div class="wheel-hub">Spin</div>
+    <svg class="pointer" viewBox="0 0 80 106" width="80" height="106"><path d="M0 6H80V61L40 106L0 61z" fill="#5a2a10"/><path d="M0 0H80V55L40 100L0 55z" fill="#e8432e"/></svg></div>`;
+  function drawWheel(angle) {
+    const el = document.getElementById('wheel');
+    if (!el) return;
+    if (el.wheelState !== state) {
+      const key = JSON.stringify([state.wheel.wedges, state.wheel.owners, state.teams.map((t) => t.color)]);
+      if (el.wheelKey !== key) { el.innerHTML = wheelSvg(); el.wheelKey = key; }
+      el.wheelState = state;
+    }
+    const turn = `rotate(${(angle % 360).toFixed(3)}deg)`;
+    if (el.wheelTurn !== turn) { el.style.transform = turn; el.wheelTurn = turn; }
   }
 
   function wheelFrame(t) {
     if (!state || !['turn', 'spinning', 'round_intro', 'draft'].includes(state.phase)) return;
     const wheel = state.wheel;
     let angle;
-    if (state.phase === 'round_intro' || state.phase === 'draft') angle = (t / 40) % 360; // slow showcase spin
+    if (state.phase === 'round_intro' || state.phase === 'draft') angle = LITE ? 0 : (t / 40) % 360; // slow showcase spin
     else angle = G.wheelAngle(wheel, net.now());
     drawWheel(angle);
 
@@ -476,7 +478,7 @@
       if (k === 'jackpot') S.jackpot();
       else if (k === 'wronglose') S.danger();
       else S.bigReveal();
-      document.body.classList.add('flash');
+      if (!LITE) document.body.classList.add('flash');
       setTimeout(() => document.body.classList.remove('flash'), 600);
     }
   }
@@ -513,12 +515,16 @@
       const num = document.getElementById('timer-num');
       const prog = document.getElementById('timer-prog');
       const ring = document.getElementById('timer');
-      if (num) num.textContent = t.waitingClip ? '♪' : t.bomb ? (rem > 0 ? '💣' : '💥') : sec;
+      const label = String(t.waitingClip ? '♪' : t.bomb ? (rem > 0 ? '💣' : '💥') : sec);
+      if (num && num.textContent !== label) num.textContent = label;
       if (ring) ring.classList.toggle('bomb', !!t.bomb);
       if (prog) {
         const C = 2 * Math.PI * 54;
-        prog.style.strokeDasharray = C;
-        prog.style.strokeDashoffset = t.bomb ? 0 : C * (1 - rem / t.total);
+        if (!prog.style.strokeDasharray) prog.style.strokeDasharray = C;
+        // on a TV the ring moves once a second instead of on every frame
+        const left = LITE ? Math.min(1, sec * 1000 / t.total) : rem / t.total;
+        const off = String(t.bomb ? 0 : (C * (1 - left)).toFixed(1));
+        if (prog.style.strokeDashoffset !== off) prog.style.strokeDashoffset = off;
       }
       if (ring) ring.classList.toggle('urgent', sec <= 5 && sec > 0);
       if (ring) ring.classList.toggle('paused', t.pausedRemaining != null);
@@ -539,7 +545,8 @@
       const sec = Math.ceil(rem / 1000);
       const el = document.getElementById('fo-clock');
       if (el) {
-        el.textContent = `${Math.floor(sec / 60)}:${('0' + (sec % 60)).slice(-2)}`;
+        const label = `${Math.floor(sec / 60)}:${('0' + (sec % 60)).slice(-2)}`;
+        if (el.textContent !== label) el.textContent = label;
         el.classList.toggle('urgent', sec <= 10);
       }
       // last quarter of the face-off: ticking that speeds up
@@ -564,7 +571,7 @@
     if (!box) return;
     const colors = ['#ff7a1a', '#3cc4b8', '#ffc93c', '#e8432e', '#fff1d6', '#8fd14f'];
     let html = '';
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < (LITE ? 0 : 160); i++) {
       html += `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * 3}s;animation-duration:${3 + Math.random() * 3}s;transform:rotate(${Math.random() * 360}deg)"></i>`;
     }
     box.innerHTML = html;
@@ -576,35 +583,50 @@
     const eq = document.getElementById('eq');
     const note = document.getElementById('clip-note');
     if (!q || !q.audio || !eq) return;
-    const playing = !!(clipAudio && !clipAudio.paused && !clipAudio.ended);
+    const playing = !!(song && song.playing);
     eq.classList.toggle('on', playing);
     const txt = !state.current.clip ? 'Get ready to listen…' : playing ? 'Listen!' : 'Write your answer!';
     if (note && note.textContent !== txt) note.textContent = txt;
   }
-  function playClip() {
+  // The clip is downloaded and decoded as soon as its question is on screen, then played
+  // from memory, so a slow connection or a busy TV can't chop it up.
+  // song: { id, playing, done, pos, player } for the clip in use
+  let song = null;
+  const clipUrl = (q) => '/audio/' + encodeURIComponent(q.audio);
+  function stopSong() {
+    if (song && song.playing) { song.pos = song.player.stop(); song.playing = false; }
+  }
+  function startSong(s, from) {
+    const url = s.url;
+    s.pos = from;
+    s.wanted = true;
+    S.loadClip(url).then((player) => {
+      if (song !== s || !s.wanted || s.playing) return; // moved on or paused while loading
+      s.player = player;
+      s.playing = true;
+      player.play(s.pos, () => { s.playing = false; s.done = true; });
+    });
+  }
+  function playClip(before) {
     const s = state;
     const c = s && s.phase === 'question' && s.current;
-    if (s && s.paused) { if (clipAudio) clipAudio.pause(); return; }
+    const q = c && c.question;
+    if (q && q.audio) S.loadClip(clipUrl(q));
     // no clip playing now (moved on, or the question was swapped): stop the old one
-    if (!c || !c.clip || !c.question.audio) { if (clipAudio) clipAudio.pause(); playedClipKey = null; return; }
-    const key = `${c.question.id}|${c.clip.playId}|${c.clip.startedAt}`; // startedAt moves on after a break
-    if (key === playedClipKey) return;
-    playedClipKey = key;
+    if (!q || !q.audio || !c.clip) { stopSong(); song = null; return; }
+    if (s.paused) { stopSong(); if (song) song.wanted = false; return; }
+    const id = `${q.id}|${c.clip.playId}`;
+    if (song && song.id === id) {
+      if (!song.wanted && !song.done) startSong(song, song.pos); // a break ended: carry on
+      return;
+    }
+    stopSong();
     const late = (net.now() - c.clip.startedAt) / 1000;
-    if (late > c.question.duration) return; // joined after it finished
-    if (clipAudio) clipAudio.pause();
-    const audio = clipAudio = new Audio('/audio/' + encodeURIComponent(c.question.audio));
-    clipAudio.preload = 'auto';
-    const current = () => audio === clipAudio && playedClipKey === key && !(state && state.paused);
-    const go = () => {
-      if (!current()) return;
-      const off = (net.now() - c.clip.startedAt) / 1000;
-      if (off >= c.question.duration) return;
-      if (off > 0.05) { try { audio.currentTime = off; } catch (e) {} audio.play().catch(() => {}); }
-      else setTimeout(() => { if (current()) audio.play().catch(() => {}); }, Math.max(0, -off * 1000));
-    };
-    if (clipAudio.readyState >= 1) go(); else clipAudio.addEventListener('loadedmetadata', go, { once: true });
-    clipAudio.load();
+    song = { id, url: clipUrl(q), playing: false, done: false, pos: 0, player: null, wanted: false };
+    // Always play the whole clip. Only a TV page opened (or reconnected) halfway through joins in the middle.
+    const joining = !before || late > 8;
+    if (joining && late > q.duration) { song.done = song.wanted = true; return; }
+    startSong(song, joining ? Math.max(0, late) : 0);
   }
 
   // ---- render + sound cues on state changes ----
@@ -625,6 +647,7 @@
     prev = state;
     state = next;
     if (!state) { screenEl.innerHTML = view.call(null) || ''; return; }
+    setMode(state.settings && state.settings.tvMode);
     const key = keyFor(state);
     if (key !== renderedKey) {
       let html;
@@ -639,7 +662,7 @@
         showWheelResult(false);
       }
     }
-    for (const f of [overlay, () => cues(prev, state), playClip]) {
+    for (const f of [overlay, () => cues(prev, state), () => playClip(prev)]) {
       try { f(); } catch (e) { console.error(e); }
     }
   }

@@ -115,6 +115,7 @@
     heatMaxLevel: 3,
     jackpotStart: 20,
     jackpotGrowth: 5,
+    tvMode: 'auto', // 'auto', 'full' or 'lite' (fewer effects, for smart TVs)
   };
 
   // "How to play" slides shown on the TV before round 1. {secs} = answer time, {rounds} = rounds.

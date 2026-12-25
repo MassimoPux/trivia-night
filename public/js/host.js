@@ -691,6 +691,7 @@
       used = new Set(); save(LS_USED, []); toast('All questions are fresh again'); render();
     },
     reloadQuestions() { net.send({ type: 'reload_questions' }); toast('Reloading questions'); },
+    tvMode(d) { act((s) => { s.settings.tvMode = d.mode; }, { undoable: false }); },
     setSetting(key, val) {
       const n = Math.round(Number(val));
       if (!Number.isFinite(n) || n <= 0) return;
@@ -822,6 +823,15 @@
     return state.teams.map((t) => `<span class="pv" style="--tc:${t.color}">${esc(t.name.split(' ').slice(-1)[0])} <b>${fmt(r.deltas[t.id])}</b></span>`).join('');
   }
 
+  function tvModePicker() {
+    const cur = state.settings.tvMode || 'auto';
+    const modes = [['auto', 'Automatic'], ['full', 'Full effects'], ['lite', 'Lighter']];
+    return `
+          <label class="lbl">TV mode</label>
+          <div class="seg">${modes.map(([k, label]) => `<button class="${cur === k ? 'on' : ''}" data-a="tvMode" data-mode="${k}">${label}</button>`).join('')}</div>
+          <p class="muted">Lighter runs smoother on a smart TV's own browser. Automatic picks it for smart TVs.</p>`;
+  }
+
   function body() {
     const s = state;
     switch (s.phase) {
@@ -834,6 +844,7 @@
           <div class="seg">${[2, 3, 4, 5, 6].map((n) => `<button class="${draftTeamCount === n ? 'on' : ''}" data-a="teamCount" data-n="${n}">${n}</button>`).join('')}</div>
           <button class="primary big" data-a="makeTeams">🎲 Randomise teams</button>
           <p class="muted">${questions.length ? `${mainQs().length} questions in ${categories().length} categories loaded.` : 'Loading questions…'}</p>
+          ${tvModePicker()}
           ${categoryPicker()}`;
       case 'teams':
         return `
@@ -848,6 +859,7 @@
             <button data-a="reshuffle">🔀 Re-shuffle</button>
             <button data-a="newNames">🏷️ New names</button>
           </div>
+          ${tvModePicker()}
           ${categoryPicker()}
           <button class="ghost" data-a="backToLobby">← Edit players</button>
           <button class="primary big" data-a="lockTeams">Lock teams &amp; start</button>
@@ -1149,6 +1161,7 @@
       case 'toFinal': A.toFinal(); break;
       case 'tbAnswer': A.tiebreakAnswer(); break;
       case 'tbWinner': A.tiebreakWinner(id); break;
+      case 'tvMode': A.tvMode(b.dataset); break;
       case 'catsOpen': catsOpen = !catsOpen; render(); break;
       case 'toggleCat': toggleCat(b.dataset.cat); break;
       case 'allCats': allCats(true); break;

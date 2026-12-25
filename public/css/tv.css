@@ -18,8 +18,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .bg::before { content: ""; position: absolute; left: 50%; top: 50%; width: 3400px; height: 3400px; margin: -1700px 0 0 -1700px; border-radius: 50%;
   background: url(/img/rays.svg) center / 100% 100%; }
 .bg::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(26, 11, 4, .8) 100%); }
-/* browsers too old for conic gradients keep the still picture of the same sunburst */
-@supports (background: repeating-conic-gradient(red 0deg, blue 15deg)) {
+/* Turning the sunburst takes a lot of graphics memory, which smart TVs are short of. They
+   keep the still picture; browsers new enough to know "inset" (2020 on) get the moving one. */
+@supports (background: repeating-conic-gradient(red 0deg, blue 15deg)) and (inset: 0) {
   .bg::before { background: repeating-conic-gradient(var(--bg2) 0deg, var(--bg2) 7.5deg, var(--bg) 7.5deg, var(--bg) 15deg); animation: rays 120s linear infinite; }
 }
 @keyframes rays { to { transform: rotate(360deg); } }
@@ -77,8 +78,12 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 /* wheel layout */
 .split { flex: 1; display: flex; align-items: center; padding: 0 60px; }
 .wheel-wrap { position: relative; width: 820px; height: 820px; flex: none; }
-.wheel-wrap canvas { width: 820px; height: 820px; filter: drop-shadow(0 14px 0 #120602); }
-.pointer { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); width: 80px; height: 100px; background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); filter: drop-shadow(0 6px 0 var(--brown)); z-index: 2; }
+#wheel { position: absolute; top: 0; left: 0; width: 820px; height: 820px; will-change: transform; }
+#wheel svg { display: block; }
+#wheel text { font-family: var(--body); font-weight: 900; }
+.wheel-shadow { position: absolute; top: 14px; left: 2px; width: 816px; height: 816px; border-radius: 50%; background: #120602; }
+.wheel-hub { position: absolute; top: 50%; left: 50%; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 13px solid var(--red); background: var(--text); color: var(--ink); font-family: var(--display); font-size: 33px; display: flex; align-items: center; justify-content: center; }
+.pointer { position: absolute; left: 50%; top: -22px; margin-left: -40px; z-index: 2; }
 .side { flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
 .side .sub { text-align: left; margin: 0; }
 .chooser { font-family: var(--display); font-weight: 400; font-size: 96px; line-height: 1.1; margin: 10px 0 30px; text-shadow: 5px 5px 0 var(--brown); }
@@ -324,3 +329,12 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 .break-head .big-glow { margin: 0; animation: bob 2.4s ease-in-out infinite; }
 .break-head .sub { margin: 0 0 20px; }
 .overlay-inner.break .board { flex: none; }
+
+/* Lighter show for smart TVs (tv.js decides). Everything stays still unless it has to
+   move, and things fade in instead of bouncing in. */
+.lite .bg { background: url(/img/rays.svg) center / cover; }
+.lite .bg::before { display: none; }
+.lite #stage *, .lite #stage *::before, .lite #stage *::after { animation: none !important; transition: none !important; }
+.lite #stage .pop, .lite #stage .flip, .lite #stage .slide, .lite #stage .rise { animation: fadein .35s ease-out both !important; }
+.lite .eq.on i:nth-child(odd) { height: 80%; }
+.lite .eq.on i:nth-child(even) { height: 50%; }
