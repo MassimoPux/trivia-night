@@ -31,10 +31,16 @@
   const shotUrl = (q) => '/img/movies/' + encodeURIComponent(q.image);
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Many smart TVs have no emoji font, so emojis are shown as pictures (public/img/emoji).
+  const emojiUrl = (e) => `/img/emoji/${e.codePointAt(0).toString(16)}.svg`;
+  const emoji = (e) => `<img class="emoji" src="${emojiUrl(e)}" alt="">`;
   const W = (k) => G.WEDGES[k] || { label: k, short: k, color: '#555', desc: '' };
   const teamById = (id) => state.teams.find((t) => t.id === id);
   const chooser = () => teamById(state.order[state.turnIndex % Math.max(1, state.order.length)]);
   const fmt = (n) => (n > 0 ? '+' : '') + n;
+
+  // have the bomb's pictures ready before they are needed
+  ['💣', '💥'].forEach((e) => { new Image().src = emojiUrl(e); });
 
   // ---- scale the 1920x1080 stage to fit the screen ----
   function fit() {
@@ -118,7 +124,7 @@
         return `<div class="col full center rules">
           <p class="sub rules-kicker">HOW TO PLAY · ${i + 1} / ${G.RULES.length}</p>
           <div class="rules-card pop" data-slide="${i}">
-            <div class="rules-icon">${r.icon}</div>
+            <div class="rules-icon">${emoji(r.icon)}</div>
             <h1 class="title">${esc(r.title)}</h1>
             ${r.lines.map((l, j) => `<p class="rules-line rise" style="animation-delay:${0.3 + j * 0.25}s">${fill(l)}</p>`).join('')}
           </div>
@@ -131,7 +137,7 @@
         return `<div class="col full center">
           <p class="sub rules-kicker">AWARD ${a.idx + 1} OF ${a.list.length}</p>
           <div class="award pop" data-award="${a.idx}">
-            <div class="award-icon">${w.icon}</div>
+            <div class="award-icon">${emoji(w.icon)}</div>
             <h1 class="title">${esc(w.title)}</h1>
             ${w.player ? `<div class="award-player rise" style="animation-delay:.9s">${esc(w.player)}</div>` : ''}
             <div class="award-team rise" style="animation-delay:${w.player ? 1.2 : 0.9}s">${teams.map((t) => `<span style="color:${t.color}">${esc(t.name)}</span>`).join(' &amp; ')}</div>
@@ -516,7 +522,10 @@
       const prog = document.getElementById('timer-prog');
       const ring = document.getElementById('timer');
       const label = String(t.waitingClip ? '♪' : t.bomb ? (rem > 0 ? '💣' : '💥') : sec);
-      if (num && num.textContent !== label) num.textContent = label;
+      if (num && num.dataset.label !== label) {
+        num.dataset.label = label;
+        if (t.bomb && !t.waitingClip) num.innerHTML = emoji(label); else num.textContent = label;
+      }
       if (ring) ring.classList.toggle('bomb', !!t.bomb);
       if (prog) {
         const C = 2 * Math.PI * 54;
