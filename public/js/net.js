@@ -1,12 +1,13 @@
 // WebSocket connection with automatic reconnect and server clock sync.
 (function () {
   class Net {
-    constructor({ role, pin, onWelcome, onState, onFx, onStatus, onQuestions, onAuthError, onPresence }) {
+    constructor({ role, pin, onWelcome, onState, onFx, onStatus, onQuestions, onAuthError, onPresence, onOther, pid }) {
       this.role = role;
       this.pin = pin || '';
-      this.handlers = { onWelcome, onState, onFx, onStatus, onQuestions, onAuthError, onPresence };
+      this.handlers = { onWelcome, onState, onFx, onStatus, onQuestions, onAuthError, onPresence, onOther };
+      this.pid = pid; // a player's phone says who it is
       this.offset = 0; // serverTime - localTime
-      this.bestRtt = Infinity;
+      this.samples = []; // recent [round trip, offset] pairs; the quickest is the most exact
       this.ws = null;
       this.connected = false;
       this.retry = 500;
@@ -14,7 +15,9 @@
       this.connect();
       setInterval(() => this.watchdog(), 4000);
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && !this.connected) this.connect();
+        if (document.visibilityState !== 'visible') return;
+        // back from a locked screen: the old connection is often dead without knowing it
+        if (this.connected) this.watchdog(); else this.connect();
       });
     }
 
@@ -37,9 +40,9 @@
         this.lastSeen = Date.now();
         this.connected = true;
         this.retry = 500;
-        this.bestRtt = Infinity;
-        ws.send(JSON.stringify({ type: 'hello', role: this.role, pin: this.pin }));
-        this.ping();
+        this.samples = [];
+        ws.send(JSON.stringify({ type: 'hello', role: this.role, pin: this.pin, pid: this.pid }));
+        for (let i = 0; i < 5; i++) setTimeout(() => this.ping(), i * 250);
         this.status('connected');
       };
       ws.onmessage = (ev) => {
@@ -50,7 +53,7 @@
         const h = this.handlers;
         switch (msg.type) {
           case 'welcome':
-            if (msg.serverNow && this.bestRtt === Infinity) this.offset = msg.serverNow - Date.now();
+            if (msg.serverNow && !this.samples.length) this.offset = msg.serverNow - Date.now();
             // A new version of the app was deployed while this page was open:
             // reload so the phone and TV never run old code (game state is kept).
             if (msg.build && this.build && msg.build !== this.build) { location.reload(); return; }
@@ -65,12 +68,12 @@
           case 'pong': {
             const t = Date.now();
             const rtt = t - msg.clientSent;
-            if (rtt <= this.bestRtt * 1.5 || rtt < 150) {
-              this.bestRtt = Math.min(this.bestRtt, rtt);
-              this.offset = msg.serverNow + rtt / 2 - t;
-            }
+            this.samples.push([rtt, msg.serverNow + rtt / 2 - t]);
+            if (this.samples.length > 12) this.samples.shift();
+            this.offset = this.samples.reduce((a, b) => (b[0] < a[0] ? b : a))[1];
             break;
           }
+          default: h.onOther && h.onOther(msg);
         }
       };
       ws.onclose = () => {

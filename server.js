@@ -9,7 +9,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+const qrcode = require('qrcode-generator');
 const { parseQuestionsCsv } = require('./lib/questions');
+const { Buzzers } = require('./lib/buzzers');
 
 const PORT = process.env.PORT || 3000;
 const HOST_PIN = (process.env.HOST_PIN || '').trim();
@@ -55,7 +57,7 @@ const MIME = {
   '.mp3': 'audio/mpeg',
 };
 
-const ROUTES = { '/': 'index.html', '/tv': 'tv.html', '/host': 'host.html' };
+const ROUTES = { '/': 'index.html', '/tv': 'tv.html', '/host': 'host.html', '/buzz': 'buzz.html' };
 
 const server = http.createServer((req, res) => {
   let pathname;
@@ -70,6 +72,16 @@ const server = http.createServer((req, res) => {
   if (pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     return res.end('ok');
+  }
+
+  // QR code for the address players open on their phones
+  if (pathname === '/buzz-qr.svg') {
+    const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+    const qr = qrcode(0, 'M');
+    qr.addData(`${proto === 'https' ? 'https' : 'http'}://${req.headers.host}/buzz`);
+    qr.make();
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' });
+    return res.end(qr.createSvgTag({ cellSize: 10, margin: 20, scalable: true }));
   }
 
   if (ROUTES[pathname]) pathname = '/' + ROUTES[pathname];
@@ -112,10 +124,27 @@ function send(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
+// To the TVs and host remotes only. Players' phones never get the game state,
+// because it has the answers in it.
 function broadcast(msg, except) {
   for (const client of wss.clients) {
-    if (client !== except) send(client, msg);
+    if (client !== except && (client.role === 'host' || client.role === 'tv')) send(client, msg);
   }
+}
+
+// ---- face-off buzzers ----
+const buzzers = new Buzzers({ onChange: shareBuzzers });
+
+function shareBuzzers() {
+  broadcast(buzzers.forScreens());
+  for (const client of wss.clients) if (client.role === 'player') sendPlayer(client);
+}
+
+function sendPlayer(ws) {
+  const msg = JSON.stringify(buzzers.forPlayer(ws.pid));
+  if (msg === ws.lastView || ws.readyState !== ws.OPEN) return;
+  ws.lastView = msg;
+  ws.send(msg);
 }
 
 function hostCount() {
@@ -153,9 +182,19 @@ wss.on('connection', (ws) => {
           }
           ws.role = 'host';
           send(ws, { type: 'welcome', build: BUILD, serverNow: Date.now(), state: gameState, questions, pinRequired: !!HOST_PIN });
+          send(ws, buzzers.forScreens());
+        } else if (msg.role === 'player') {
+          if (typeof msg.pid !== 'string' || !msg.pid || msg.pid.length > 40) return;
+          ws.role = 'player';
+          ws.pid = msg.pid;
+          send(ws, { type: 'welcome', build: BUILD, serverNow: Date.now() });
+          buzzers.connect(ws.pid, ws);
+          sendPlayer(ws);
+          break;
         } else {
           ws.role = 'tv';
           send(ws, { type: 'welcome', build: BUILD, serverNow: Date.now(), state: gameState });
+          send(ws, buzzers.forScreens());
         }
         announcePresence();
         break;
@@ -169,8 +208,29 @@ wss.on('connection', (ws) => {
         gameState = msg.state;
         broadcast({ type: 'state', state: gameState, serverNow: Date.now() }, ws);
         send(ws, { type: 'ack', version: gameState.version });
+        buzzers.setState(gameState);
         break;
       }
+      case 'join':
+        if (ws.role === 'player') { const no = buzzers.join(ws.pid, ws, msg); if (no) send(ws, { type: 'refused', reason: no }); }
+        break;
+      case 'leave':
+        if (ws.role === 'player') buzzers.leave(ws.pid);
+        break;
+      case 'awake':
+        if (ws.role === 'player') buzzers.setAwake(ws.pid, ws, !!msg.awake);
+        break;
+      case 'buzz':
+        if (ws.role === 'player') buzzers.press(ws.pid, msg);
+        break;
+      case 'test_buzz': {
+        const teamId = ws.role === 'player' && buzzers.testPress(ws.pid);
+        if (teamId) broadcast({ type: 'test_buzz', teamId });
+        break;
+      }
+      case 'remove_player':
+        if (ws.role === 'host') buzzers.remove(msg.teamId);
+        break;
       case 'reload_questions': {
         if (ws.role !== 'host') return;
         questions = loadQuestions();
@@ -186,7 +246,10 @@ wss.on('connection', (ws) => {
     }
   });
 
-  ws.on('close', announcePresence);
+  ws.on('close', () => {
+    if (ws.role === 'player') buzzers.disconnect(ws.pid, ws);
+    else announcePresence();
+  });
 });
 
 // Drop dead connections so presence counts stay right.
@@ -202,5 +265,6 @@ wss.on('close', () => clearInterval(heartbeat));
 server.listen(PORT, () => {
   console.log(`Spin & Win Trivia running on http://localhost:${PORT}`);
   console.log(`  TV:   http://localhost:${PORT}/tv`);
+  console.log(`  Buzz: http://localhost:${PORT}/buzz`);
   console.log(`  Host: http://localhost:${PORT}/host`);
 });

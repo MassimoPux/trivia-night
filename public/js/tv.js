@@ -25,6 +25,7 @@
   let landedKey = null;
   let lastBeepSecond = null;
   let lastFoSecond = null;
+  let buzz = { key: null, list: [], players: {} }; // face-off buzzers, from the server
   let nextTickAt = 0;
   let tickAlt = false;
   let renderedKey = '';
@@ -245,30 +246,41 @@
       case 'faceoff_intro':
         return `<div class="col full">
           <h1 class="title big-glow">FACE-OFF!</h1>
-          <p class="sub">One player from each team. First correct answer shouted wins <b>${s.settings.faceoffPoints}</b> points. Wrong answer? You're locked out until the next question.</p>
-          <div class="lineup">${s.teams.map((t, i) => `
-            <div class="lineup-tile pop" style="--tc:${t.color}; animation-delay:${i * 0.15}s">
-              <div class="ln-player">${esc(s.faceoff.nominees[t.id] || '???')}</div><div class="ln-team">${esc(t.name)}</div>
-            </div>`).join('')}</div>
-          <div class="jackpot-note">Most correct answers also wins the <b>JACKPOT: ${s.jackpot}</b></div>
-          <p class="sub">${s.settings.faceoffSeconds} seconds on the clock</p></div>`;
+          <p class="sub">${s.settings.faceoffQuestions} questions, one player from each team. Buzz in first and get it right to win <b>${s.settings.faceoffPoints}</b> points. Wrong? The next buzzer gets a go.</p>
+          <div class="fo-join">
+            <div class="fo-scan"><img src="/buzz-qr.svg" alt=""><b>Scan to get your buzzer</b><span>${esc(location.host)}/buzz</span></div>
+            <div class="fo-seats ${s.teams.length > 4 ? 'compact' : ''}">${s.teams.map((t) => {
+              const p = buzz.players[t.id];
+              const who = s.faceoff.nominees[t.id] || (p && p.name);
+              return `<div class="fo-seat ${p ? 'in' : ''}" data-team="${t.id}" style="--tc:${t.color}">
+                <div class="fs-team">${esc(t.name)}</div><div class="fs-who">${who ? esc(who) : '???'}</div><div class="fs-ok">${p ? (p.online ? 'READY' : 'PHONE ASLEEP') : ''}</div></div>`;
+            }).join('')}</div>
+          </div>
+          <div class="jackpot-note">Most correct answers also wins the <b>JACKPOT: ${s.jackpot}</b></div></div>`;
       case 'faceoff': {
         const f = s.faceoff;
+        const o = G.buzzOrder(s, buzz);
+        const now = o.current && teamById(o.current);
+        const place = {};
+        o.list.filter((b) => !b.locked).forEach((b, i) => { place[b.teamId] = i ? `${i + 1}${['', 'nd', 'rd'][i] || 'th'} +${(b.behind / 1000).toFixed(2)}s` : 'ANSWERING'; });
         return `<div class="fo">
-          <div class="fo-top"><div class="fo-clock" id="fo-clock"></div><div class="jackpot-pill big"><span>JACKPOT</span><b>${s.jackpot}</b></div></div>
+          <div class="fo-top"><div class="fo-num">Question<b>${f.qNum}<small> / ${s.settings.faceoffQuestions}</small></b></div>
+          ${now ? `<div class="fo-buzz on" style="--tc:${now.color}"><span>${esc(f.nominees[now.id] || now.name)}</span><div class="fo-clock" id="fo-clock"></div></div>`
+            : `<div class="fo-buzz"><span>${f.locked.length >= s.teams.length ? 'Nobody got it!' : 'Buzz in!'}</span></div>`}<div class="jackpot-pill big"><span>JACKPOT</span><b>${s.jackpot}</b></div></div>
           <div class="fo-q" id="fo-q">${f.q ? esc(f.q.question) : 'Out of questions!'}</div>
           ${f.last && f.last.teamId ? `<div class="fo-last pop" style="--tc:${teamById(f.last.teamId).color}" data-at="${f.last.at}">✓ ${esc(f.last.answer)} <span>${esc(f.nominees[f.last.teamId] || teamById(f.last.teamId).name)}</span></div>` : f.last ? `<div class="fo-last skip pop">Skipped: ${esc(f.last.answer)}</div>` : '<div class="fo-last empty"></div>'}
           <div class="lineup">${s.teams.map((t) => `
-            <div class="lineup-tile ${f.locked.includes(t.id) ? 'locked' : ''} ${f.last && f.last.teamId === t.id ? 'bump' : ''}" style="--tc:${t.color}">
+            <div class="lineup-tile ${f.locked.includes(t.id) ? 'locked' : ''} ${o.current === t.id ? 'answering' : ''} ${f.last && f.last.teamId === t.id ? 'bump' : ''}" style="--tc:${t.color}">
               <div class="ln-player">${esc(f.nominees[t.id] || t.name)}</div>
               <div class="ln-count">${f.correct[t.id] || 0}</div>
               <div class="ln-team">${esc(t.name)} · ${t.score}</div>
+              <div class="ln-place">${place[t.id] || ''}</div>
             </div>`).join('')}</div></div>`;
       }
       case 'faceoff_end': {
         const a = s.faceoff.award;
         return `<div class="col full center">
-          <h1 class="title big-glow">TIME'S UP!</h1>
+          <h1 class="title big-glow">FACE-OFF OVER!</h1>
           <div class="lineup">${s.teams.map((t) => `
             <div class="lineup-tile ${a.winners.includes(t.id) ? 'winner' : ''}" style="--tc:${t.color}">
               <div class="ln-player">${esc(s.faceoff.nominees[t.id] || t.name)}</div>
@@ -276,7 +288,7 @@
               <div class="ln-team">${esc(t.name)}</div>
             </div>`).join('')}</div>
           ${a.winners.length ? `<div class="jackpot-win pop">JACKPOT ${a.pot} → ${a.winners.map((id) => esc(teamById(id).name)).join(' &amp; ')}${a.winners.length > 1 ? ` (+${a.each} each)` : ''}</div>` : ''}
-          <p class="sub pulse">Final scores coming up…</p></div>`;
+          ${s.faceoff.last ? `<p class="sub">The last answer was <b>${esc(s.faceoff.last.answer)}</b></p>` : '<p class="sub pulse">Final scores coming up…</p>'}</div>`;
       }
       case 'tiebreak': {
         const tb = s.tiebreak;
@@ -549,19 +561,20 @@
       }
     }
     if (state.phase === 'faceoff') {
-      const f = state.faceoff;
-      const rem = f.pausedRemaining != null ? f.pausedRemaining : Math.max(0, f.endsAt - net.now());
-      const sec = Math.ceil(rem / 1000);
+      const o = G.buzzOrder(state, buzz);
+      const total = state.settings.faceoffAnswerSeconds * 1000;
+      // nobody answering: no clock
+      const rem = o.current ? Math.min(total, Math.max(0, o.since + total - net.now())) : 0;
+      const sec = o.current ? Math.ceil(rem / 1000) : null;
       const el = document.getElementById('fo-clock');
       if (el) {
-        const label = `${Math.floor(sec / 60)}:${('0' + (sec % 60)).slice(-2)}`;
+        const label = String(sec);
         if (el.textContent !== label) el.textContent = label;
-        el.classList.toggle('urgent', sec <= 10);
+        el.classList.toggle('urgent', sec <= 2);
       }
-      // last quarter of the face-off: ticking that speeds up
-      if (!state.paused) clockTicks(rem, state.settings.faceoffSeconds * 1000 / 4);
+      if (!state.paused) clockTicks(rem, total);
       if (sec !== lastFoSecond) {
-        if (lastFoSecond !== null && lastFoSecond > 0 && sec === 0) S.buzzer();
+        if (lastFoSecond !== null && lastFoSecond > 0 && sec === 0 && !state.paused) S.buzzer();
         lastFoSecond = sec;
       }
     }
@@ -648,7 +661,8 @@
     if (copy.current) copy.current = Object.assign({}, copy.current, { results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null, clip: null });
     copy.overlay = null;
     copy.paused = null;
-    if (copy.faceoff) copy.faceoff = Object.assign({}, copy.faceoff, { endsAt: 0, pausedRemaining: null });
+    if (s.phase === 'faceoff_intro') copy.buzz = buzz.players;
+    if (s.phase === 'faceoff') copy.buzz = G.buzzOrder(s, buzz).list;
     return JSON.stringify(copy);
   }
 
@@ -720,6 +734,23 @@
     role: 'tv',
     onWelcome(msg) { if (msg.state) apply(msg.state); else idle(); },
     onState(s) { apply(s); },
+    onOther(msg) {
+      if (msg.type === 'buzzers') {
+        const answering = () => !!state && G.buzzOrder(state, buzz).current;
+        const before = answering();
+        buzz = msg;
+        if (!state) return;
+        apply(state);
+        if (!before && answering()) S.buzz();
+      } else if (msg.type === 'test_buzz') {
+        // a player trying out their buzzer before the start
+        const el = state && state.phase === 'faceoff_intro' && !state.paused && screenEl.querySelector(`[data-team="${msg.teamId}"]`);
+        if (!el) return;
+        S.buzz();
+        el.classList.add('hit');
+        setTimeout(() => el.classList.remove('hit'), 350);
+      }
+    },
     onFx(name) { if (S[name]) S[name](); },
     onStatus(s) {
       statusEl.className = 'status ' + s;

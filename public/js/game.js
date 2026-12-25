@@ -108,7 +108,8 @@
     rounds: 4,
     questionsPerRound: 5,
     answerSeconds: 45,
-    faceoffSeconds: 90,
+    faceoffQuestions: 15,
+    faceoffAnswerSeconds: 5, // countdown after a buzz; the host still decides
     faceoffPoints: 10,
     baseValue: 10,
     heatStep: 5,
@@ -116,15 +117,21 @@
     jackpotStart: 20,
     jackpotGrowth: 5,
     tvMode: 'auto', // 'auto', 'full' or 'lite' (fewer effects, for smart TVs)
-    rev: 2, // goes up when a default changes, see upgradeSettings
+    rev: 3, // goes up when a default changes, see upgradeSettings
   };
 
   // Settings are saved on the host's phone, so a new default has to be applied to
   // saved games too. Runs once per saved game: a value the host sets later stays.
   function upgradeSettings(settings) {
-    if (settings.rev >= 2) return false;
-    if (settings.faceoffPoints === 20) settings.faceoffPoints = 10; // the default before rev 2
-    settings.rev = 2;
+    const rev = settings.rev || 1;
+    if (rev >= DEFAULT_SETTINGS.rev) return false;
+    if (rev < 2 && settings.faceoffPoints === 20) settings.faceoffPoints = 10; // the default before rev 2
+    if (rev < 3) { // the face-off clock became a set number of questions
+      delete settings.faceoffSeconds;
+      settings.faceoffQuestions = DEFAULT_SETTINGS.faceoffQuestions;
+      settings.faceoffAnswerSeconds = DEFAULT_SETTINGS.faceoffAnswerSeconds;
+    }
+    settings.rev = DEFAULT_SETTINGS.rev;
     return true;
   }
 
@@ -135,7 +142,7 @@
     { icon: '🔥', title: 'Hot categories', lines: ['Categories nobody picks heat up.', 'Each flame adds <b>+5 points</b>. Up to 3 flames!'] },
     { icon: '🃏', title: 'The wheel draft', lines: ['At the start of each round, teams take turns adding wedges to the wheel.', 'Some help you. Some hurt <b>everyone</b>. Choose wisely!'] },
     { icon: '💰', title: 'The Jackpot', lines: ['The Jackpot grows with every question.', 'Land on <b>JACKPOT</b> and the teams who get it right split the pot.'] },
-    { icon: '⚡', title: 'The finale', lines: ['After {rounds} rounds, each team sends one player to the <b>face-off</b>.', 'Shout the right answer first to win points, and the leftover Jackpot!'] },
+    { icon: '⚡', title: 'The finale', lines: ['After {rounds} rounds, each team sends one player to the <b>face-off</b>.', 'Buzz in first on your phone with the right answer to win points, and the leftover Jackpot!'] },
   ];
 
   const TEAM_COLORS = ['#ff7a1a', '#3cc4b8', '#ffc93c', '#f48fb1', '#8fd14f', '#e8432e', '#fff1d6', '#c39bdc'];
@@ -279,6 +286,27 @@
     }
     if (q.modifier === 'jackpot' && totalCredit > 0) jackpotPaid = jackpot;
     return { deltas, jackpotPaid, jackpotEach };
+  }
+
+  // ---- face-off buzzers ----
+  // Buzzes belong to one question. The key also separates games, so undoing back to an
+  // earlier question brings its buzzes back.
+  function faceoffKey(s) {
+    if (!s || s.phase !== 'faceoff' || !s.faceoff || !s.faceoff.q) return null;
+    return `${s.gameId}|${s.faceoff.qNum || 1}|${s.faceoff.q.key || s.faceoff.q.id}`;
+  }
+  // buzz = { key, list: [{ teamId, at, seen }] } from the server, in buzzing order.
+  // Returns that order for the question on screen, who may answer now, and since when.
+  function buzzOrder(s, buzz) {
+    const key = faceoffKey(s);
+    const list = key && buzz && buzz.key === key ? buzz.list.filter((b) => s.teams.some((t) => t.id === b.teamId)) : [];
+    const locked = (s.faceoff && s.faceoff.locked) || [];
+    const first = list.find((b) => locked.indexOf(b.teamId) < 0);
+    return {
+      list: list.map((b) => ({ teamId: b.teamId, behind: Math.max(0, b.at - list[0].at), locked: locked.indexOf(b.teamId) >= 0 })),
+      current: first ? first.teamId : null,
+      since: first ? Math.max(first.seen, s.faceoff.answerFrom || 0) : 0,
+    };
   }
 
   // Leftover jackpot after the face-off: teams with the most correct answers split it.
@@ -428,7 +456,7 @@
     WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, upgradeSettings, RULES, TEAM_COLORS, TEAM_NAMES,
     shuffle, buildWheel, randomTeams, movePlayer, swapPlayers, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
     BASE_WHEEL, BASE_BY_ROUND, DRAFT_WEIGHTS, baseWheel, draftWeight, DRAFT_SLOTS, MYSTERY_OK, draftPool, dealOptions, draftWheel, resolveMystery,
-    credit, scoreQuestion, faceoffJackpot, standings, places, scoreMap, computeAwards,
+    credit, scoreQuestion, faceoffKey, buzzOrder, faceoffJackpot, standings, places, scoreMap, computeAwards,
     SPIN_SPEED, STOP_DURATION, wheelAngle, wheelFinalAngle, wedgeUnderPointer, wheelLanded,
   };
 });

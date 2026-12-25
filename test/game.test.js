@@ -193,7 +193,9 @@ test('saved games move to the new face-off points once, keeping values the host 
   old.faceoffPoints = 20; // set by hand afterwards
   assert.equal(G.upgradeSettings(old), false);
   assert.equal(old.faceoffPoints, 20);
-  const custom = { faceoffPoints: 30 };
+  const custom = { faceoffPoints: 30, faceoffSeconds: 60 };
   G.upgradeSettings(custom);
   assert.equal(custom.faceoffPoints, 30);
+  assert.equal(custom.faceoffQuestions, 15);
+  assert.equal(custom.faceoffSeconds, undefined);
 });

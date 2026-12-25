@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2a1206">
+  <title>Buzzer · Spin &amp; Win Trivia</title>
+  <link rel="stylesheet" href="/css/buzz.css">
+</head>
+<body>
+  <div id="status"></div>
+  <main id="join" hidden>
+    <h1>Get your buzzer</h1>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Type your name">
+    <p id="hint">Then tap your team</p>
+    <div id="teams"></div>
+  </main>
+  <main id="play" hidden>
+    <div id="me"><div><b id="my-name"></b><span id="my-team"></span></div><button id="change">Change team</button></div>
+    <button id="buzzer"><span id="big"></span><small id="small"></small></button>
+    <p id="note"></p>
+  </main>
+  <main id="wait" hidden><h1>Spin &amp; Win Trivia</h1><p>Hang tight! The host is getting the teams ready.</p></main>
+  <script src="/js/net.js"></script>
+  <script src="/js/buzz.js"></script>
+</body>
+</html>
