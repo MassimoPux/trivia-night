@@ -48,6 +48,14 @@ textarea, input { width: 100%; font: inherit; color: var(--text); background: va
 .tname { font-weight: 700; color: var(--tc); margin-bottom: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 36px; padding: 4px 12px; border-radius: 18px; font-size: .95rem; }
+.chip.on { border-color: var(--cyan); color: var(--cyan); }
+.chip.target { border-color: var(--gold); }
+.chip.add { background: transparent; border-style: dashed; color: var(--muted); }
+.pedit { margin-top: 10px; padding-top: 10px; border-top: 1px solid #3b2a73; }
+.pedit .lbl:first-child { margin-top: 0; }
+.pedit.row > button { flex: none; }
+.pedit.row > input { min-width: 0; }
+.moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
 
 .wedge-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .wedge-list span { border: 2px solid var(--wc); color: var(--wc); border-radius: 10px; padding: 4px 10px; font-weight: 700; font-size: .9rem; }

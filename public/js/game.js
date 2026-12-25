@@ -170,6 +170,22 @@
     return teams;
   }
 
+  // Hand edits to the teams. Each returns false when there is nothing to change.
+  function movePlayer(teams, fromId, idx, toId) {
+    const from = teams.find((t) => t.id === fromId), to = teams.find((t) => t.id === toId);
+    if (!from || !to || from === to || from.players[idx] === undefined) return false;
+    to.players.push(from.players.splice(idx, 1)[0]);
+    return true;
+  }
+  function swapPlayers(teams, aId, aIdx, bId, bIdx) {
+    const a = teams.find((t) => t.id === aId), b = teams.find((t) => t.id === bId);
+    if (!a || !b || a === b || a.players[aIdx] === undefined || b.players[bIdx] === undefined) return false;
+    const p = a.players[aIdx];
+    a.players[aIdx] = b.players[bIdx];
+    b.players[bIdx] = p;
+    return true;
+  }
+
   // Which difficulty levels a round prefers: early rounds easier, later rounds harder.
   // With 4 rounds: 1 = Easy+Medium, 2 = Medium, 3 and 4 = Medium+Hard.
   function levelsForRound(round, rounds) {
@@ -400,7 +416,7 @@
 
   return {
     WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, RULES, TEAM_COLORS, TEAM_NAMES,
-    shuffle, buildWheel, randomTeams, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
+    shuffle, buildWheel, randomTeams, movePlayer, swapPlayers, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
     BASE_WHEEL, BASE_BY_ROUND, DRAFT_WEIGHTS, baseWheel, draftWeight, DRAFT_SLOTS, MYSTERY_OK, draftPool, dealOptions, draftWheel, resolveMystery,
     credit, scoreQuestion, faceoffJackpot, standings, places, scoreMap, computeAwards,
     SPIN_SPEED, STOP_DURATION, wheelAngle, wheelFinalAngle, wedgeUnderPointer, wheelLanded,
