@@ -27,6 +27,7 @@ button { font: inherit; touch-action: manipulation; cursor: pointer; }
 #buzzer.off { background: var(--panel); color: var(--muted); border-color: transparent; }
 #buzzer.first #big { font-size: 3.4rem; }
 #buzzer.first { background: #8fd14f; border-color: #fff; }
+#buzzer.frozen { border-color: var(--red); color: var(--text); }
 #buzzer.off #big, #buzzer.line #big { font-size: 2.6rem; }
 #buzzer.line { background: var(--panel); color: var(--text); border-color: var(--tc); }
 #note { min-height: 1.4em; margin: 14px 0 0; text-align: center; color: var(--muted); font-size: .95rem; }
