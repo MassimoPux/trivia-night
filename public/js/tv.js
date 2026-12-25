@@ -10,7 +10,6 @@
 
   let state = null;
   let prev = null;
-  let wheelCanvas = null;
   let lastWedgeIdx = null;
   let landedKey = null;
   let lastBeepSecond = null;
@@ -133,7 +132,7 @@
       }
       case 'round_intro':
         return `${topBar()}<div class="split">
-          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          ${WHEEL}
           <div class="side">
             <h1 class="round-title">ROUND ${s.round}</h1>
             <p class="sub">${G.DRAFT_SLOTS} empty slots… time for the <b>WHEEL DRAFT!</b></p>
@@ -146,7 +145,7 @@
         const pickerId = done ? null : s.order[(s.round - 1 + d.pick) % (s.order.length || 1)];
         const p = pickerId && teamById(pickerId);
         return `${topBar()}<div class="split">
-          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          ${WHEEL}
           <div class="side draft">
             <h1 class="round-title">WHEEL DRAFT</h1>
             ${done ? '<p class="sub">The wheel is set. Let\'s play!</p>' : `
@@ -160,7 +159,7 @@
       case 'spinning': {
         const c = chooser();
         return `${topBar()}<div class="split">
-          <div class="wheel-wrap"><canvas id="wheel" width="900" height="900"></canvas><div class="pointer"></div></div>
+          ${WHEEL}
           <div class="side">
             <p class="sub">Choosing this time</p>
             <h1 class="chooser" style="color:${c.color}">${esc(c.name)}</h1>
@@ -393,55 +392,40 @@
     const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
     return 0.299 * r + 0.587 * g + 0.114 * b < 150;
   }
-  function drawWheel(angle) {
-    const cv = document.getElementById('wheel');
-    if (!cv) return;
-    const ctx = cv.getContext('2d');
+  // The wheel is a picture (SVG) that gets turned with CSS. It is only redrawn when its
+  // wedges change, which is far less work for a smart TV than painting it every frame.
+  const at = (r, a) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+  function wheelSvg() {
     const wedges = state.wheel.wedges;
     const n = wedges.length;
-    const R = 430, cx = 450, cy = 450;
-    ctx.clearRect(0, 0, 900, 900);
-    ctx.save();
-    ctx.translate(cx, cy);
-    // outer ring
-    ctx.beginPath(); ctx.arc(0, 0, R + 14, 0, Math.PI * 2); ctx.fillStyle = '#5a2a10'; ctx.fill();
-    ctx.lineWidth = 8; ctx.strokeStyle = '#8a3b12'; ctx.stroke();
-    ctx.rotate((angle * Math.PI) / 180);
     const w = (Math.PI * 2) / n;
-    for (let i = 0; i < n; i++) {
+    const R = 430;
+    let out = `<circle r="${R + 14}" fill="#5a2a10" stroke="#8a3b12" stroke-width="8"/>`;
+    wedges.forEach((k, i) => {
       // wedge i spans clockwise from the top
       const a0 = -Math.PI / 2 + i * w, a1 = a0 + w;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a1); ctx.closePath();
-      ctx.fillStyle = wedges[i] === 'empty' ? '#7a4a2a' : W(wedges[i]).color; ctx.fill();
-      ctx.lineWidth = 5; ctx.strokeStyle = '#fff1d6'; ctx.stroke();
+      const color = k === 'empty' ? '#7a4a2a' : W(k).color;
+      out += `<path d="M0 0L${at(R, a0)}A${R} ${R} 0 0 1 ${at(R, a1)}z" fill="${color}" stroke="#fff1d6" stroke-width="5"/>`;
       // drafted wedges get a band in the colour of the team that picked them
       const owner = (state.wheel.owners || [])[i];
       const ot = owner && teamById(owner);
-      if (ot && wedges[i] !== 'empty') {
-        ctx.beginPath(); ctx.arc(0, 0, R - 9, a0 + 0.02, a1 - 0.02); ctx.lineWidth = 18; ctx.strokeStyle = ot.color; ctx.stroke();
-      }
-      ctx.save();
-      ctx.rotate(a0 + w / 2);
-      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = isDark(wedges[i] === 'empty' ? '#7a4a2a' : W(wedges[i]).color) ? '#fff1d6' : '#2a1206';
-      ctx.font = `900 ${n > 9 ? 40 : 46}px "Rubik", "Arial Black", sans-serif`;
-      ctx.fillText(W(wedges[i]).short, R - 34, 0);
-      ctx.restore();
-    }
-    // bulbs
+      if (ot && k !== 'empty') out += `<path d="M${at(R - 9, a0 + 0.02)}A${R - 9} ${R - 9} 0 0 1 ${at(R - 9, a1 - 0.02)}" fill="none" stroke="${ot.color}" stroke-width="18"/>`;
+      out += `<text transform="rotate(${((a0 + w / 2) * 180 / Math.PI).toFixed(2)})" x="${R - 34}" dy=".35em" text-anchor="end" font-size="${n > 9 ? 40 : 46}" fill="${isDark(color) ? '#fff1d6' : '#2a1206'}">${esc(W(k).short)}</text>`;
+    });
     for (let i = 0; i < n * 3; i++) {
-      const a = (i / (n * 3)) * Math.PI * 2;
-      ctx.beginPath(); ctx.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 7, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 ? '#fff1d6' : '#ffc93c'; ctx.fill();
+      const [x, y] = at(R + 1, (i / (n * 3)) * Math.PI * 2).split(' ');
+      out += `<circle cx="${x}" cy="${y}" r="7" fill="${i % 2 ? '#fff1d6' : '#ffc93c'}"/>`;
     }
-    ctx.restore();
-    // hub
-    ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2);
-    const g = ctx.createRadialGradient(cx - 20, cy - 20, 10, cx, cy, 70);
-    g.addColorStop(0, '#fff1d6'); g.addColorStop(1, '#fff1d6');
-    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 14; ctx.strokeStyle = '#e8432e'; ctx.stroke();
-    ctx.fillStyle = '#2a1206'; ctx.font = '36px "Shrikhand", Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('Spin', cx, cy + 4);
+    return `<svg viewBox="-450 -450 900 900" width="820" height="820">${out}</svg>`;
+  }
+  const WHEEL = `<div class="wheel-wrap"><div class="wheel-shadow"></div><div id="wheel"></div><div class="wheel-hub">Spin</div>
+    <svg class="pointer" viewBox="0 0 80 106" width="80" height="106"><path d="M0 6H80V61L40 106L0 61z" fill="#5a2a10"/><path d="M0 0H80V55L40 100L0 55z" fill="#e8432e"/></svg></div>`;
+  function drawWheel(angle) {
+    const el = document.getElementById('wheel');
+    if (!el) return;
+    const key = JSON.stringify([state.wheel.wedges, state.wheel.owners, state.teams.map((t) => t.color)]);
+    if (el.wheelKey !== key) { el.innerHTML = wheelSvg(); el.wheelKey = key; }
+    el.style.transform = `rotate(${(angle % 360).toFixed(3)}deg)`;
   }
 
   function wheelFrame(t) {
