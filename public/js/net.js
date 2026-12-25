@@ -46,7 +46,7 @@
         if (ws !== this.ws) return;
         this.lastSeen = Date.now();
         let msg;
-        try { msg = JSON.parse(ev.data); } catch { return; }
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
         const h = this.handlers;
         switch (msg.type) {
           case 'welcome':
@@ -80,7 +80,7 @@
         setTimeout(() => this.connect(), this.retry);
         this.retry = Math.min(this.retry * 1.6, 5000);
       };
-      ws.onerror = () => { try { ws.close(); } catch {} };
+      ws.onerror = () => { try { ws.close(); } catch (e) {} };
     }
 
     send(msg) {
@@ -97,7 +97,7 @@
         const old = this.ws;
         this.ws = null;
         this.connected = false;
-        try { old.close(); } catch {}
+        try { old.close(); } catch (e) {}
         this.status('disconnected');
         this.connect();
         return;
