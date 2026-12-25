@@ -22,7 +22,7 @@
   const shotUrl = (q) => '/img/movies/' + encodeURIComponent(q.image);
   let playedClipKey = null;
 
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const W = (k) => G.WEDGES[k] || { label: k, short: k, color: '#555', desc: '' };
   const teamById = (id) => state.teams.find((t) => t.id === id);
   const chooser = () => teamById(state.order[state.turnIndex % Math.max(1, state.order.length)]);
@@ -42,7 +42,10 @@
     S.unlock();
     startEl.remove();
     const el = document.documentElement;
-    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    // older TV browsers only have the webkit name, which gives no promise back
+    const goFull = el.requestFullscreen || el.webkitRequestFullscreen;
+    const done = goFull && goFull.call(el);
+    if (done && done.catch) done.catch(() => {});
     keepAwake();
   });
   // keep the TV computer from dimming or sleeping mid-game
@@ -316,11 +319,13 @@
   // screen) until everything fits, so nothing gets pushed off the bottom of the TV.
   const FIT = { '.qtext': 80, '.qtext.small': 70, '.qtext.shot': 46, '.answer': 120, '.fo-q': 80 };
   function fitScreen() {
-    const texts = Object.entries(FIT).flatMap(([sel, px]) => [...screenEl.querySelectorAll(sel)].map((el) => [el, px]));
+    const texts = [].concat(...Object.entries(FIT).map(([sel, px]) => [...screenEl.querySelectorAll(sel)].map((el) => [el, px])));
     const shot = screenEl.querySelector('.reveal-shot');
     if (!texts.length) return;
     const last = screenEl.querySelector('.results, .strip, .lineup') || texts[texts.length - 1][0];
-    const fits = () => last.offsetTop + last.offsetHeight <= 1066
+    // the score strip always sits on the bottom edge and has its own padding
+    const bottom = last.matches('.strip') ? 1080 : 1066;
+    const fits = () => last.offsetTop + last.offsetHeight <= bottom
       && texts.every(([el]) => (!el.matches('.qtext') || el.scrollHeight <= el.clientHeight + 2) && el.scrollWidth <= el.clientWidth + 2);
     for (let k = 1; k >= 0.4; k -= 0.05) {
       for (const [el, px] of texts) el.style.fontSize = k === 1 ? '' : Math.round(px * k) + 'px';
@@ -352,6 +357,7 @@
 
   let overlayKey = '';
   function overlay() {
+    overlayEl.classList.toggle('on-break', !!(state && state.paused));
     if (state && state.paused) {
       const key = 'break|' + JSON.stringify(state.teams.map((t) => [t.name, t.score])) + state.jackpot;
       if (overlayKey !== key) {
@@ -533,7 +539,7 @@
       const sec = Math.ceil(rem / 1000);
       const el = document.getElementById('fo-clock');
       if (el) {
-        el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        el.textContent = `${Math.floor(sec / 60)}:${('0' + (sec % 60)).slice(-2)}`;
         el.classList.toggle('urgent', sec <= 10);
       }
       // last quarter of the face-off: ticking that speeds up
@@ -604,14 +610,14 @@
   // ---- render + sound cues on state changes ----
   function keyFor(s) {
     // re-render the screen only when something visible changed
-    const copy = { ...s };
+    const copy = Object.assign({}, s);
     delete copy.version;
     delete copy.at;
-    if (copy.timer) copy.timer = { ...copy.timer, endsAt: 0, pausedRemaining: copy.timer.pausedRemaining == null ? null : 1 };
-    if (copy.current) copy.current = { ...copy.current, results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null, clip: null };
+    if (copy.timer) copy.timer = Object.assign({}, copy.timer, { endsAt: 0, pausedRemaining: copy.timer.pausedRemaining == null ? null : 1 });
+    if (copy.current) copy.current = Object.assign({}, copy.current, { results: s.phase === 'reveal' ? s.current.results : null, firstTeamId: s.phase === 'reveal' ? s.current.firstTeamId : null, clip: null });
     copy.overlay = null;
     copy.paused = null;
-    if (copy.faceoff) copy.faceoff = { ...copy.faceoff, endsAt: 0, pausedRemaining: null };
+    if (copy.faceoff) copy.faceoff = Object.assign({}, copy.faceoff, { endsAt: 0, pausedRemaining: null });
     return JSON.stringify(copy);
   }
 

@@ -5,6 +5,9 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Game = api;
 })(typeof self !== 'undefined' ? self : this, function () {
+  // Object.fromEntries, which smart TV browsers don't have
+  const fromPairs = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o; }, {});
+
   const WEDGES = {
     normal:    { label: 'Normal',             short: 'NORMAL',     color: '#c98b4a', desc: 'Correct answers score the usual points.' },
     double:    { label: 'Double',             short: 'DOUBLE',     color: '#ff7a1a', desc: 'Correct answers score 2x!' },
@@ -181,7 +184,7 @@
   function rankByLevel(list, levels) {
     const val = { Easy: 0, Medium: 1, Hard: 2 };
     const want = levels.map((l) => val[l]);
-    const dist = (q) => Math.min(...want.map((w) => Math.abs(w - (val[q.difficulty] ?? 1))));
+    const dist = (q) => Math.min(...want.map((w) => Math.abs(w - (q.difficulty in val ? val[q.difficulty] : 1))));
     const best = Math.min(...list.map(dist));
     return list.filter((q) => dist(q) === best);
   }
@@ -215,7 +218,7 @@
   function scoreQuestion(q, teams, jackpot) {
     const v = q.value;
     const deltas = {};
-    if (q.modifier === 'mystery' && q.mysteryAs) q = { ...q, modifier: q.mysteryAs };
+    if (q.modifier === 'mystery' && q.mysteryAs) q = Object.assign({}, q, { modifier: q.mysteryAs });
     // a follow-up question only counts for the teams that earned it
     const cr = (t) => (q.eligibleIds && !q.eligibleIds.includes(t.id) ? 0 : credit(q.results[t.id]));
     const totalCredit = teams.reduce((n, t) => n + cr(t), 0);
@@ -272,7 +275,7 @@
     for (const [id, v] of Object.entries(scores)) out[id] = 1 + vals.filter((x) => x > v).length;
     return out;
   }
-  const scoreMap = (teams) => Object.fromEntries(teams.map((t) => [t.id, t.score]));
+  const scoreMap = (teams) => fromPairs(teams.map((t) => [t.id, t.score]));
 
   // ---- End-of-night awards ----
   // log: one entry per scored question { round, category, deltas: {id: n}, credits: {id: 0..1}, pot?: {id: n}, eligible? }
@@ -321,7 +324,7 @@
     if (hunters) awards.push({ key: 'jackpot', icon: '🎰', title: 'Jackpot Hunters', teamIds: hunters.teamIds, detail: `${hunters.best} points won from the Jackpot` });
 
     // biggest climb: lowest place after round 1 compared with the final place
-    const running = Object.fromEntries(ids.map((id) => [id, 0]));
+    const running = fromPairs(ids.map((id) => [id, 0]));
     const worst = {};
     const startAfter = opts.questionsPerRound || 0;
     log.forEach((q, i) => {
@@ -331,7 +334,7 @@
       ids.forEach((id) => { worst[id] = Math.max(worst[id] || 0, p[id]); });
     });
     const finalPlace = places(scoreMap(teams));
-    const climb = Object.fromEntries(ids.map((id) => [id, (worst[id] || finalPlace[id]) - finalPlace[id]]));
+    const climb = fromPairs(ids.map((id) => [id, (worst[id] || finalPlace[id]) - finalPlace[id]]));
     const comeback = top(climb, 2);
     if (comeback) awards.push({ key: 'comeback', icon: '🚀', title: 'Comeback Kids', teamIds: comeback.teamIds, detail: `Climbed ${comeback.best} places` });
 
