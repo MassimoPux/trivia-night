@@ -125,6 +125,8 @@
     danger() { tone(220, 0, 0.35, { type: 'sawtooth', vol: 0.18 }); tone(207, 0.35, 0.6, { type: 'sawtooth', vol: 0.18 }); },
     correct() { tone(880, 0, 0.12, { type: 'triangle', vol: 0.25 }); tone(1318, 0.1, 0.3, { type: 'triangle', vol: 0.25 }); },
     wrong() { tone(160, 0, 0.4, { type: 'square', vol: 0.12 }); },
+    // a player buzzed in
+    buzz() { tone(330, 0, 0.32, { type: 'square', vol: 0.16 }); tone(660, 0, 0.32, { type: 'sawtooth', vol: 0.12 }); },
     buzzer() { tone(110, 0, 1.0, { type: 'sawtooth', vol: 0.25 }); tone(116, 0, 1.0, { type: 'sawtooth', vol: 0.2 }); },
     // clock tick-tock: a short woody click, alternating pitch
     clock(alt) {

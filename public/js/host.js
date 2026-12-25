@@ -10,9 +10,11 @@
   const LS_USED = 'swt_used';
   const LS_PIN = 'swt_pin';
   const LS_PLAYERS = 'swt_players';
+  const LS_REALHIST = 'swt_realhist'; // undo steps of the real game while testing the face-off
   const LS_OFFCATS = 'swt_offcats'; // categories the host switched off (kept between games)
 
   let state = load(LS_STATE) || freshState();
+  G.upgradeSettings(state.settings);
   let history = load(LS_HISTORY) || [];
   let used = new Set(load(LS_USED) || []);
   let offCats = new Set(load(LS_OFFCATS) || []);
@@ -26,7 +28,9 @@
   let draftTeamCount = 4;
   let picked = null; // player being edited on the teams screen: { teamId, idx, name, swap }
   let addingTo = null; // team whose "add player" box is open
-  let faceoffTimeUpHandled = false;
+  let buzz = { key: null, list: [], players: {} }; // buzzers, from the server
+  let handScoring = null; // the face-off's score-by-hand buttons: shown, hidden, or null = only when no phones joined
+  let joinCode = false; // QR code shown on this phone
 
   function load(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -106,6 +110,7 @@
     if (!history.length) return;
     const prev = history.pop();
     save(LS_HISTORY, history);
+    G.upgradeSettings(prev.settings);
     keepLive(prev, state);
     prev.version = (state.version || 0) + 1;
     prev.at = now();
@@ -126,8 +131,6 @@
       prev.timer = cur.timer;
       prev.paused = cur.paused;
     } else if (prev.phase === 'faceoff' && cur.phase === 'faceoff') {
-      prev.faceoff.endsAt = cur.faceoff.endsAt;
-      prev.faceoff.pausedRemaining = cur.faceoff.pausedRemaining;
       prev.paused = cur.paused;
     } else if (prev.phase === cur.phase && prev.phase !== 'question') {
       if (prev.phase === 'spinning') { prev.wheel = cur.wheel; prev.current = cur.current; }
@@ -143,9 +146,16 @@
     const f = s.phase === 'faceoff' ? s.faceoff : null;
     const clip = s.phase === 'question' && s.current.clip;
     if (t && s.paused.timerWasRunning && t.pausedRemaining != null) { t.endsAt = now() + t.pausedRemaining; t.pausedRemaining = null; }
-    if (f && f.pausedRemaining != null) { f.endsAt = now() + f.pausedRemaining; f.pausedRemaining = null; }
+    if (f) f.answerFrom = now(); // whoever was answering gets their full time again
     if (clip && clip.startedAt + s.current.question.duration * 1000 > s.paused.at) clip.startedAt += now() - s.paused.at;
     s.paused = null;
+  }
+
+  // start a break
+  function freeze(s) {
+    const t = s.phase === 'question' ? s.timer : null;
+    s.paused = { at: now(), timerWasRunning: false };
+    if (t && !t.waitingClip && t.pausedRemaining == null && t.endsAt > now()) { t.pausedRemaining = t.endsAt - now(); s.paused.timerWasRunning = true; }
   }
 
   function fx(name) { net.send({ type: 'fx', fx: name }); }
@@ -239,10 +249,14 @@
     for (const c of Object.keys(s.heat)) if (s.heat[c] > 0) s.heat[c] = Math.min(s.heat[c] + 1, s.settings.heatMaxLevel);
   }
   function markUsed(id) {
-    if (!id) return;
+    if (!id || state.test) return; // testing doesn't use up questions
     used.add(id);
     save(LS_USED, [...used]);
   }
+
+  // Buzzers open a moment after a new question appears, so a late press for the last
+  // question doesn't count for this one.
+  const BUZZ_DELAY = 600;
 
   // ---- game actions ----
   const A = {
@@ -477,17 +491,13 @@
       }, { undoable: false });
     },
     // Pause the whole game: the TV shows the break screen until the host resumes.
-    // A running answer timer or face-off clock is frozen meanwhile.
+    // A running answer timer is frozen meanwhile.
     togglePause() {
       act((s) => {
-        const t = s.phase === 'question' ? s.timer : null;
-        const f = s.phase === 'faceoff' ? s.faceoff : null;
         if (s.paused) {
           resume(s);
         } else {
-          s.paused = { at: now(), timerWasRunning: false };
-          if (t && !t.waitingClip && t.pausedRemaining == null && t.endsAt > now()) { t.pausedRemaining = t.endsAt - now(); s.paused.timerWasRunning = true; }
-          if (f && f.pausedRemaining == null) f.pausedRemaining = Math.max(0, f.endsAt - now());
+          freeze(s);
         }
       }, { undoable: false });
     },
@@ -626,6 +636,76 @@
     setNominee(teamId, name) {
       act((s) => { s.faceoff.nominees[teamId] = name.trim(); }, { undoable: false, rerender: false });
     },
+    // names typed on the players' phones; a name the host changes afterwards stays
+    takeNames() {
+      if (!state.faceoff || !['faceoff_intro', 'faceoff'].includes(state.phase)) return;
+      const joined = state.faceoff.joined || {};
+      const fresh = Object.keys(buzz.players).filter((id) => teamById(state, id) && joined[id] !== buzz.players[id].name);
+      if (!fresh.length) return;
+      act((s) => {
+        s.faceoff.joined = s.faceoff.joined || {};
+        fresh.forEach((id) => { s.faceoff.nominees[id] = s.faceoff.joined[id] = buzz.players[id].name; });
+      }, { undoable: false, rerender: false });
+    },
+    removePhone(teamId) {
+      const p = buzz.players[teamId];
+      if (!p || !confirm(`Remove ${p.name}'s phone from ${teamById(state, teamId).name}? They can join again.`)) return;
+      net.send({ type: 'remove_player', teamId });
+      act((s) => {
+        delete s.faceoff.nominees[teamId];
+        if (s.faceoff.joined) delete s.faceoff.joined[teamId];
+      }, { undoable: false });
+    },
+    // Try out the face-off on its own. The real game waits inside the test game
+    // (state.test.back), so it survives a refresh, a server restart or a second remote.
+    startTest() {
+      if (state.test) return;
+      const back = clone(state);
+      if (!['lobby', 'teams'].includes(back.phase) && !back.paused) freeze(back);
+      save(LS_REALHIST, { gameId: state.gameId, history });
+      history = []; save(LS_HISTORY, history);
+      const teams = back.teams.length ? back.teams : G.randomTeams(['Player 1', 'Player 2', 'Player 3', 'Player 4'], 4);
+      const s = freshState();
+      Object.assign(s, {
+        settings: clone(back.settings),
+        teams: teams.map((t) => ({ ...t, score: 0 })),
+        order: teams.map((t) => t.id),
+        jackpot: back.settings.jackpotStart,
+        round: back.settings.rounds,
+        faceoff: { nominees: {}, correct: {}, locked: [], q: null },
+        phase: 'faceoff_intro',
+        version: state.version,
+        test: { back },
+      });
+      handScoring = null; joinCode = false; menuOpen = false;
+      commit(s, { undoable: false });
+    },
+    againTest() {
+      act((s) => {
+        s.teams.forEach((t) => { t.score = 0; });
+        s.jackpot = s.settings.jackpotStart;
+        Object.assign(s.faceoff, { correct: {}, locked: [], q: null, last: null, award: null });
+        s.phase = 'faceoff_intro';
+      }, { undoable: false });
+      history = []; save(LS_HISTORY, history);
+      render();
+    },
+    endTest() {
+      if (!state.test) return;
+      const back = state.test.back;
+      back.settings = clone(state.settings); // settings changed while testing stay
+      const kept = load(LS_REALHIST);
+      history = kept && kept.gameId === back.gameId ? kept.history : [];
+      save(LS_HISTORY, history);
+      try { localStorage.removeItem(LS_REALHIST); } catch {}
+      handScoring = null; joinCode = false; menuOpen = false;
+      commit(back, { undoable: false });
+    },
+    // teams without a phone buzz at random moments within a second
+    pretendBuzz() {
+      state.teams.filter((t) => !buzz.players[t.id] && !state.faceoff.locked.includes(t.id))
+        .forEach((t) => setTimeout(() => net.send({ type: 'pretend_buzz', teamId: t.id }), Math.random() * 900));
+    },
     startFaceoff() {
       const q = pickQuestion('faceoff');
       if (!q) return toast('No face-off questions left');
@@ -634,24 +714,29 @@
         s.faceoff.correct = {};
         s.faceoff.locked = [];
         s.faceoff.q = q;
+        s.faceoff.run = Math.random().toString(36).slice(2, 8);
         s.faceoff.qNum = 1;
         s.faceoff.last = null;
-        s.faceoff.endsAt = now() + s.settings.faceoffSeconds * 1000;
+        s.faceoff.award = null;
+        s.faceoff.openAt = now() + BUZZ_DELAY;
+        s.faceoff.answerFrom = 0;
         s.faceoff.usedIds = [q.id];
         s.phase = 'faceoff';
       });
-      faceoffTimeUpHandled = false;
     },
     faceoffNext(s, last) {
       markUsed(s.faceoff.q && s.faceoff.q.id);
-      let q = null;
-      q = pickQuestion('faceoff', null, null, s.asked);
-      if (q) s.asked = (s.asked || []).concat(q.key);
       s.faceoff.last = last;
+      if ((s.faceoff.qNum || 1) >= s.settings.faceoffQuestions) return A.finishFaceoff(s);
+      const q = pickQuestion('faceoff', null, null, s.asked);
+      if (!q) return A.finishFaceoff(s);
+      s.asked = (s.asked || []).concat(q.key);
       s.faceoff.locked = [];
       s.faceoff.q = q;
       s.faceoff.qNum = (s.faceoff.qNum || 1) + 1;
-      if (q) s.faceoff.usedIds.push(q.id);
+      s.faceoff.usedIds.push(q.id);
+      s.faceoff.openAt = now() + BUZZ_DELAY;
+      s.faceoff.answerFrom = 0;
     },
     faceoffCorrect(teamId) {
       act((s) => {
@@ -663,7 +748,9 @@
     },
     faceoffWrong(teamId) {
       act((s) => {
-        if (!s.faceoff.locked.includes(teamId)) s.faceoff.locked.push(teamId);
+        if (s.faceoff.locked.includes(teamId)) return false;
+        if (G.buzzOrder(s, buzz).current === teamId) s.faceoff.answerFrom = now(); // the next in line starts now
+        s.faceoff.locked.push(teamId);
       });
     },
     faceoffSkip() {
@@ -671,14 +758,14 @@
     },
     endFaceoff() {
       markUsed(state.faceoff.q && state.faceoff.q.id);
-      act((s) => {
-        const award = G.faceoffJackpot(s.faceoff.correct, s.teams, s.jackpot);
-        award.winners.forEach((id) => { teamById(s, id).score += award.each; });
-        s.faceoff.award = { ...award, pot: s.jackpot };
-        if (award.winners.length) s.jackpot = 0;
-        s.faceoff.endsAt = Math.min(s.faceoff.endsAt, now());
-        s.phase = 'faceoff_end';
-      });
+      act((s) => { s.faceoff.last = null; A.finishFaceoff(s); });
+    },
+    finishFaceoff(s) {
+      const award = G.faceoffJackpot(s.faceoff.correct, s.teams, s.jackpot);
+      award.winners.forEach((id) => { teamById(s, id).score += award.each; });
+      s.faceoff.award = { ...award, pot: s.jackpot };
+      if (award.winners.length) s.jackpot = 0;
+      s.phase = 'faceoff_end';
     },
     startAwards() {
       const list = G.computeAwards(state.log, state.teams, state.faceoff, { questionsPerRound: state.settings.questionsPerRound });
@@ -778,9 +865,11 @@
         ${inGame ? `<button class="icon ${s.paused ? 'on' : ''}" data-a="pause" title="Pause game">${s.paused ? '▶' : '⏸'}</button>` : ''}
         <button class="icon" data-a="menu">☰</button>
       </header>
-      ${s.paused ? `<div class="paused-bar"><span>⏸ Game paused. The TV is showing the break screen.</span><button class="primary" data-a="pause">▶ Resume game</button></div>` : ''}`;
+      ${s.paused ? `<div class="paused-bar"><span>⏸ Game paused. The TV is showing the break screen.</span><button class="primary" data-a="pause">▶ Resume game</button></div>` : ''}
+      ${s.test ? '<div class="test-bar"><span>Testing the face-off. Nothing here counts.</span><button data-a="endTest">End test</button></div>' : ''}`;
   }
   function phaseLabel(s) {
+    if (s.test) return 'FACE-OFF TEST';
     if (s.phase === 'rules') return 'How to play';
     if (s.current && s.current.practice && ['question', 'reveal'].includes(s.phase)) return 'Practice question';
     if (s.phase.startsWith('faceoff') || ['tiebreak', 'final', 'awards'].includes(s.phase)) return 'FINALE';
@@ -821,8 +910,9 @@
         <h3>Menu</h3>
         <button data-a="undo" ${history.length ? '' : 'disabled'}>↶ Undo last action</button>
         <button data-a="overlay">${state.overlay === 'scores' ? 'Hide' : 'Show'} scoreboard on TV</button>
+        ${state.test ? '<button data-a="endTest">End the face-off test</button>' : `<button data-a="startTest">Test the face-off</button>
         <button data-a="newGame">New game (keep teams)</button>
-        <button data-a="resetEverything" class="danger">Reset everything</button>
+        <button data-a="resetEverything" class="danger">Reset everything</button>`}
         <h4>Questions</h4>
         <p class="muted">${fresh} of ${total} questions unused · ${categories().length} categories</p>
         <button data-a="reloadQuestions">Reload questions</button>
@@ -831,7 +921,8 @@
         ${setting('rounds', 'Rounds')}
         ${setting('questionsPerRound', 'Questions per round')}
         ${setting('answerSeconds', 'Answer time (seconds)')}
-        ${setting('faceoffSeconds', 'Face-off length (seconds)')}
+        ${setting('faceoffQuestions', 'Face-off questions')}
+        ${setting('faceoffAnswerSeconds', 'Face-off answer time (seconds)')}
         ${setting('faceoffPoints', 'Face-off points per answer')}
         ${setting('baseValue', 'Points per correct answer')}
         <p class="muted">TV page: <b>${esc(location.origin)}/tv</b></p>
@@ -1056,33 +1147,44 @@
       case 'faceoff_intro':
         return `
           <h2>Face-off finale</h2>
-          <p>Each team sends one player up. Type their names (optional).</p>
-          ${s.teams.map((t) => `<label class="lbl" style="color:${t.color}">${esc(t.name)}</label><input class="nominee" data-nominee="${t.id}" value="${esc(s.faceoff.nominees[t.id] || '')}" placeholder="Player name">`).join('')}
-          <p class="muted">${s.settings.faceoffSeconds} seconds · ${s.settings.faceoffPoints} points per answer · leftover Jackpot (${s.jackpot}) goes to whoever gets the most right.</p>
+          <p>Each team sends one player up. They scan the code on the TV with their phone and pick their team.</p>
+          ${s.teams.map((t) => `<label class="lbl" style="color:${t.color}">${esc(t.name)}</label>
+            <input class="nominee" data-nominee="${t.id}" value="${esc(s.faceoff.nominees[t.id] || '')}" placeholder="Player name">
+            <div class="seat" data-seat="${t.id}">${seatLine(t.id)}</div>`).join('')}
+          ${joinCodeBox()}
+          <p class="muted">${s.settings.faceoffQuestions} questions · ${s.settings.faceoffPoints} points per answer · leftover Jackpot (${s.jackpot}) goes to whoever gets the most right.</p>
+          <p class="muted">A team without a phone can still play: you score it by hand.</p>
           <button class="primary huge" data-a="startFaceoff">▶ START</button>`;
       case 'faceoff': {
         const f = s.faceoff;
-        const left = foLeft(f);
+        const hand = handShown();
+        const allOut = f.locked.length >= s.teams.length;
         return `
-          <div class="timer-row"><span class="timer big" data-faceoff-timer>${Math.ceil(left / 1000)}</span><span class="muted">Q${f.qNum}</span></div>
+          <div class="fo-head"><b>Question ${f.qNum} of ${s.settings.faceoffQuestions}</b><span class="muted">${phonesLine(s)}</span></div>
           ${f.q ? `<div class="qbox">${esc(f.q.question)}</div><div class="abox">Answer: <b>${esc(f.q.answer)}</b></div>` : '<p class="warn">Out of face-off questions!</p>'}
-          ${s.teams.map((t) => {
+          ${buzzPanel(s)}
+          ${s.test && s.teams.some((t) => !buzz.players[t.id]) ? '<button class="big-ish" data-a="pretendBuzz">Pretend the teams without a phone buzz</button>' : ''}
+          <div class="row"><button class="${allOut ? 'primary' : ''}" data-a="foSkip" ${f.q ? '' : 'disabled'}>${allOut ? 'Nobody got it, next' : 'Skip'} ⏭</button><button class="ghost" data-a="endFaceoff">End now</button></div>
+          <button class="ghost big-ish" data-a="foHand">${hand ? 'Hide' : 'Show'} score by hand</button>
+          ${hand ? s.teams.map((t) => {
             const locked = f.locked.includes(t.id);
             return `<div class="mark-row ${locked ? 'locked' : ''}" style="--tc:${t.color}">
-              <span class="mname">${esc(f.nominees[t.id] || t.name)} <em>${f.correct[t.id] || 0}</em></span>
+              <span class="mname">${esc(playerName(s, t.id))} <em>${f.correct[t.id] || 0}</em></span>
               <button class="yes" data-a="foCorrect" data-id="${t.id}" ${locked || !f.q ? 'disabled' : ''}>✓</button>
               <button class="no" data-a="foWrong" data-id="${t.id}" ${locked || !f.q ? 'disabled' : ''}>✗</button>
             </div>`;
-          }).join('')}
-          <div class="row"><button data-a="foSkip" ${f.q ? '' : 'disabled'}>Skip ⏭</button><button class="ghost" data-a="endFaceoff">End now</button></div>`;
+          }).join('') : ''}
+          ${joinCodeBox()}`;
       }
       case 'faceoff_end': {
         const a = s.faceoff.award;
         return `
-          <h2>Time's up!</h2>
+          <h2>Face-off over!</h2>
+          ${s.faceoff.last ? `<p class="muted">Last answer: ${esc(s.faceoff.last.answer)}</p>` : ''}
           ${a.winners.length ? `<p class="gold">Jackpot ${a.pot}: ${a.winners.map((id) => esc(teamById(s, id).name)).join(' & ')} get +${a.each}</p>` : '<p class="muted">No jackpot awarded.</p>'}
-          <button class="primary big" data-a="startAwards">🏅 Show the awards</button>
-          <button class="ghost" data-a="toFinal">Skip awards, reveal final scores</button>`;
+          ${s.test ? `<button class="primary big" data-a="againTest">Test it again</button>
+          <button class="big" data-a="endTest">End test${s.test.back.teams.length ? ', back to my game' : ''}</button>` : `<button class="primary big" data-a="startAwards">🏅 Show the awards</button>
+          <button class="ghost" data-a="toFinal">Skip awards, reveal final scores</button>`}`;
       }
       case 'tiebreak': {
         const tb = s.tiebreak;
@@ -1102,6 +1204,48 @@
       default:
         return `<p>Unknown screen. <button data-a="resetEverything">Reset</button></p>`;
     }
+  }
+
+  // ---- face-off buzzers ----
+  const playerName = (s, id) => s.faceoff.nominees[id] || teamById(s, id).name;
+  const handShown = () => (handScoring == null ? !Object.keys(buzz.players).length : handScoring);
+  function seatLine(id) {
+    const p = buzz.players[id];
+    if (!p) return '<span class="muted">No phone yet</span>';
+    return `<span class="${p.online ? 'on' : 'off'}">${p.online ? '✓ Phone ready' : '✗ Phone asleep or disconnected'}</span><button class="sm" data-a="removePhone" data-id="${id}">Remove</button>`;
+  }
+  function phonesLine(s) {
+    const off = s.teams.filter((t) => buzz.players[t.id] && !buzz.players[t.id].online);
+    return off.length ? `<span class="warn">Phone off: ${off.map((t) => esc(playerName(s, t.id))).join(', ')}</span>` : `${Object.keys(buzz.players).length} phones`;
+  }
+  function joinCodeBox() {
+    return `<button class="ghost big-ish" data-a="joinCode">${joinCode ? 'Hide' : 'Show'} the join code here</button>
+      ${joinCode ? `<div class="joincode"><img src="/buzz-qr.svg" alt="QR code"><p>${esc(location.host)}/buzz</p></div>` : ''}`;
+  }
+  const answerLeft = (s) => Math.max(0, Math.ceil(s.settings.faceoffAnswerSeconds - (now() - G.buzzOrder(s, buzz).since) / 1000)) || 'Time!';
+  function buzzPanel(s) {
+    const o = G.buzzOrder(s, buzz);
+    const t = o.current && teamById(s, o.current);
+    const queue = o.list.map((b, i) => `<li class="${b.locked ? 'out' : b.teamId === o.current ? 'now' : ''}" style="--tc:${teamById(s, b.teamId).color}">
+        <span>${i + 1}. ${esc(playerName(s, b.teamId))}</span><em>${b.locked ? 'wrong' : i ? `+${(b.behind / 1000).toFixed(2)}s` : 'first'}</em></li>`).join('');
+    return `<div class="buzz-panel" ${t ? `style="--tc:${t.color}"` : ''}>
+      ${t ? `<div class="buzz-now"><div><b>${esc(playerName(s, t.id))}</b><span>${esc(t.name)}</span></div><i data-answer-left>${answerLeft(s)}</i></div>
+        <div class="row"><button class="judge right" data-a="foCorrect" data-id="${t.id}">✓ Right</button><button class="judge wrong" data-a="foWrong" data-id="${t.id}">✗ Wrong</button></div>`
+        : `<div class="buzz-wait">${o.list.length ? 'Nobody else has buzzed yet' : 'Waiting for a buzz…'}</div>`}
+      ${queue ? `<ol>${queue}</ol>` : ''}</div>`;
+  }
+  function onBuzzers(msg) {
+    buzz = msg;
+    A.takeNames();
+    if (state.phase === 'faceoff') return render();
+    if (state.phase !== 'faceoff_intro') return;
+    // no full redraw here: the host may be typing a name
+    state.teams.forEach((t) => {
+      const line = document.querySelector(`[data-seat="${t.id}"]`);
+      const box = document.querySelector(`[data-nominee="${t.id}"]`);
+      if (line) line.innerHTML = seatLine(t.id);
+      if (box && box !== document.activeElement) box.value = state.faceoff.nominees[t.id] || '';
+    });
   }
 
   function countWedges(list) {
@@ -1125,7 +1269,6 @@
     return 'Clip finished. You can play it again; the timer keeps running.';
   }
 
-  const foLeft = (f) => (f.pausedRemaining != null ? f.pausedRemaining : Math.max(0, f.endsAt - now()));
 
   // live-updating bits without a full re-render
   function tick() {
@@ -1141,13 +1284,8 @@
       if (btn && btn.disabled && G.wheelLanded(s.wheel, now())) render();
     }
     if (s.phase === 'faceoff') {
-      const left = foLeft(s.faceoff);
-      const el = document.querySelector('[data-faceoff-timer]');
-      if (el) el.textContent = Math.ceil(left / 1000);
-      if (left <= 0 && !faceoffTimeUpHandled) {
-        faceoffTimeUpHandled = true;
-        A.endFaceoff();
-      }
+      const el = document.querySelector('[data-answer-left]');
+      if (el) el.textContent = answerLeft(s);
     }
   }
   setInterval(tick, 200);
@@ -1176,13 +1314,13 @@
   // Buttons that move the game along. For a moment after one is tapped, other taps
   // are ignored, so an accidental double tap can't hit the next screen's button.
   const STEPS = new Set(['makeTeams', 'lockTeams', 'backToLobby', 'toRound1', 'startPractice', 'startDraft', 'draftPick', 'toTurn', 'spin', 'stop',
-    'showCategories', 'choose', 'swap', 'reveal', 'startFollowup', 'nextQuestion', 'afterScoreboard', 'startFaceoff', 'foCorrect', 'foSkip',
-    'endFaceoff', 'startAwards', 'nextAward', 'toFinal', 'tbWinner']);
+    'showCategories', 'choose', 'swap', 'reveal', 'startFollowup', 'nextQuestion', 'afterScoreboard', 'startFaceoff', 'foCorrect', 'foWrong', 'foSkip',
+    'endFaceoff', 'startTest', 'endTest', 'againTest', 'startAwards', 'nextAward', 'toFinal', 'tbWinner']);
   const DOUBLE_TAP_MS = 400;
   let lastStepAt = 0;
   // what still works while the TV shows the break screen
   const OK_PAUSED = new Set(['menu', 'scores', 'undo', 'overlay', 'adjust', 'pause', 'mark', 'markPart', 'first',
-    'newGame', 'resetEverything', 'resetUsed', 'reloadQuestions']);
+    'newGame', 'resetEverything', 'resetUsed', 'reloadQuestions', 'startTest', 'endTest']);
 
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]');
@@ -1244,9 +1382,16 @@
       case 'nextQuestion': A.nextQuestion(); break;
       case 'afterScoreboard': A.afterScoreboard(); break;
       case 'startFaceoff': A.startFaceoff(); break;
+      case 'startTest': A.startTest(); break;
+      case 'againTest': A.againTest(); break;
+      case 'endTest': A.endTest(); break;
+      case 'pretendBuzz': A.pretendBuzz(); break;
       case 'foCorrect': A.faceoffCorrect(id); break;
       case 'foWrong': A.faceoffWrong(id); break;
       case 'foSkip': A.faceoffSkip(); break;
+      case 'foHand': handScoring = !handShown(); render(); break;
+      case 'joinCode': joinCode = !joinCode; render(); break;
+      case 'removePhone': A.removePhone(id); break;
       case 'endFaceoff': A.endFaceoff(); break;
       case 'toFinal': A.toFinal(); break;
       case 'tbAnswer': A.tiebreakAnswer(); break;
@@ -1287,7 +1432,9 @@
   function adopt(remote) {
     if (remote.gameId !== state.gameId) { history = []; save(LS_HISTORY, history); }
     state = remote;
+    const upgraded = G.upgradeSettings(state.settings);
     save(LS_STATE, state);
+    return upgraded;
   }
   const net = new Net({
     role: 'host',
@@ -1298,13 +1445,15 @@
       const remote = msg.state;
       const newer = remote && (remote.gameId === state.gameId ? remote.version > state.version : (remote.at || 0) > (state.at || 0));
       if (newer) {
-        adopt(remote);
+        if (adopt(remote)) net.send({ type: 'state', state });
       } else {
         // server is empty (restarted) or behind: send our copy
         net.send({ type: 'state', state });
       }
       render();
+      A.takeNames();
     },
+    onOther(msg) { if (msg.type === 'buzzers') onBuzzers(msg); },
     // another phone or browser with the remote open made a move: follow it
     onState(remote) { if (remote) { adopt(remote); render(); } },
     onQuestions(qs) { questions = qs; toast(`${qs.length} questions loaded`); render(); },

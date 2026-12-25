@@ -34,5 +34,24 @@ test('garbled requests and messages do not take the server down', async (t) => {
     else { ws.send(junk); ws.close(); }
     await closed;
   }
+
+  // a player's phone is told about the game, but never sent the answers
+  const open = async (hello) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`);
+    ws.got = [];
+    ws.on('message', (d) => ws.got.push(String(d)));
+    await new Promise((r) => ws.on('open', r));
+    ws.send(JSON.stringify(hello));
+    return ws;
+  };
+  const host = await open({ type: 'hello', role: 'host' });
+  const player = await open({ type: 'hello', role: 'player', pid: 'p1' });
+  const silent = await open({ type: 'nothing' });
+  host.send(JSON.stringify({ type: 'state', state: { gameId: 'g', version: 1, phase: 'faceoff', teams: [{ id: 't1', name: 'Reds', color: '#f00' }], faceoff: { nominees: {}, correct: {}, locked: [], qNum: 1, q: { id: 'q', key: 'q', question: 'QQ', answer: 'SECRET' } } } }));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.match(player.got.join(), /Reds/);
+  assert.doesNotMatch(player.got.join() + silent.got.join(), /SECRET|QQ/);
+  for (const ws of [host, player, silent]) ws.close();
+  assert.match(await rawGet('/buzz-qr.svg'), /<svg/);
   assert.match(await rawGet('/healthz'), /^HTTP\/1\.1 200/);
 });

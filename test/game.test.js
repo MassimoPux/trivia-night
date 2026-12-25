@@ -183,3 +183,19 @@ test('players can be moved and swapped between teams by hand', () => {
   assert.equal(G.swapPlayers(teams, 't1', 0, 't1', 0), false);
   assert.deepEqual(teams.map((t) => t.players), [['B'], ['A'], ['C']]);
 });
+
+test('saved games move to the new face-off points once, keeping values the host chose', () => {
+  assert.equal(G.DEFAULT_SETTINGS.faceoffPoints, 10);
+  const old = { faceoffPoints: 20, rounds: 3 };
+  assert.equal(G.upgradeSettings(old), true);
+  assert.equal(old.faceoffPoints, 10);
+  assert.equal(old.rounds, 3);
+  old.faceoffPoints = 20; // set by hand afterwards
+  assert.equal(G.upgradeSettings(old), false);
+  assert.equal(old.faceoffPoints, 20);
+  const custom = { faceoffPoints: 30, faceoffSeconds: 60 };
+  G.upgradeSettings(custom);
+  assert.equal(custom.faceoffPoints, 30);
+  assert.equal(custom.faceoffQuestions, 15);
+  assert.equal(custom.faceoffSeconds, undefined);
+});

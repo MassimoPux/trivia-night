@@ -180,10 +180,10 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 
 /* face-off */
 .lineup { display: flex; width: 100%; justify-content: center; margin: 30px 0; }
-.lineup-tile { flex: 1; max-width: 380px; text-align: center; border: 6px solid var(--tc); border-radius: 30px; padding: 24px 16px; background: var(--bg); box-shadow: 0 10px 0 #120602; transition: .3s; }
+.lineup-tile { flex: 1; min-width: 0; max-width: 380px; word-wrap: break-word; text-align: center; border: 6px solid var(--tc); border-radius: 30px; padding: 24px 16px; background: var(--bg); box-shadow: 0 10px 0 #120602; transition: .3s; }
 .lineup-tile.locked { opacity: .25; filter: grayscale(1); transform: scale(.94); }
 .lineup-tile.bump { animation: bump .6s ease-out; background: repeating-linear-gradient(90deg, var(--wood) 0, var(--wood) 14px, #6a3212 14px, #6a3212 30px); }
-.lineup-tile.winner { border-color: var(--gold); box-shadow: 0 10px 0 #a8650c, 0 0 0 10px var(--red); }
+.lineup-tile.winner { font-family: var(--body); text-shadow: none; border-color: var(--gold); box-shadow: 0 10px 0 #a8650c, 0 0 0 10px var(--red); }
 @keyframes bump { 30% { transform: scale(1.1); } }
 .ln-player { font-family: var(--display); font-weight: 400; font-size: 46px; color: var(--tc); line-height: 1.1; }
 .ln-count { font-family: var(--display); font-size: 110px; line-height: 1.1; margin: 10px 0; color: var(--gold); text-shadow: 5px 5px 0 var(--brown); }
@@ -191,8 +191,35 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 .jackpot-note { font-size: 40px; color: var(--gold); }
 .fo { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 30px 80px; }
 .fo-top { display: flex; align-items: center; }
-.fo-clock { font-family: var(--display); font-size: 170px; line-height: 1.1; color: var(--gold); text-shadow: var(--retro); font-variant-numeric: tabular-nums; }
-.fo-clock.urgent { color: var(--red); text-shadow: 5px 5px 0 var(--text), 10px 10px 0 var(--brown); animation: pulse .5s infinite; }
+/* the host is trying out the face-off */
+#screen.testing::after { content: "TEST"; position: absolute; left: 24px; bottom: 16px; padding: 4px 18px; border-radius: 12px; background: var(--red); color: #fff; font-size: 26px; font-weight: 900; }
+.fo-num { font-size: 30px; font-weight: 700; color: var(--muted); text-align: center; }
+.fo-num b { display: block; font-family: var(--display); font-weight: 400; font-size: 80px; line-height: 1.1; color: var(--gold); text-shadow: var(--retro-sm); white-space: nowrap; }
+.fo-num small { font-size: 44px; }
+.fo-buzz { width: 900px; height: 150px; display: flex; align-items: center; justify-content: center; border-radius: 75px; border: 6px dashed var(--muted); color: var(--muted); font-family: var(--display); font-size: 64px; }
+.fo-buzz span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fo-buzz.on { border: 8px solid var(--text); background: var(--tc); color: var(--ink); font-size: 72px; padding: 0 50px; }
+.fo-buzz.on .fo-clock { margin-left: 40px; min-width: 110px; height: 110px; line-height: 110px; border-radius: 55px; text-align: center; background: var(--ink); color: var(--gold); font-size: 76px; }
+.fo-buzz.on .fo-clock.urgent { color: #fff; background: var(--red); }
+.lineup-tile.answering { background: var(--tc); border-color: var(--text); transform: scale(1.05); }
+.lineup-tile.answering .ln-count { text-shadow: none; }
+.lineup-tile.answering .ln-count, .lineup-tile.answering .ln-player, .lineup-tile.answering .ln-team, .lineup-tile.answering .ln-place { color: var(--ink); }
+.ln-place { min-height: 40px; font-size: 32px; line-height: 40px; font-weight: 900; color: var(--gold); }
+.fo-join { display: flex; align-items: center; justify-content: center; width: 100%; margin: 24px 0; }
+.fo-scan { flex: none; width: 460px; padding: 24px; border-radius: 36px; background: #fff; color: var(--ink); text-align: center; box-shadow: 0 12px 0 #a8650c; }
+.fo-scan img { display: block; width: 412px; height: 412px; }
+.fo-scan b { display: block; font-size: 32px; font-weight: 900; }
+.fo-scan span { display: block; font-size: 24px; font-weight: 700; word-wrap: break-word; }
+.fo-seats { flex: 1; max-width: 1150px; margin-left: 60px; }
+.fo-seat { display: flex; align-items: center; height: 92px; padding: 0 30px; border: 5px solid var(--tc); border-radius: 24px; background: var(--bg); }
+.fo-seat + .fo-seat { margin-top: 16px; }
+.fo-seats.compact .fo-seat { height: 60px; }
+.fo-seats.compact .fo-seat + .fo-seat { margin-top: 8px; }
+.fo-seat.hit { background: var(--tc); }
+.fo-seat.hit div { color: var(--ink); }
+.fs-team { width: 430px; font-size: 32px; font-weight: 700; color: var(--tc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-who { flex: 1; min-width: 0; margin: 0 20px; font-family: var(--display); font-size: 42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-ok { font-size: 28px; font-weight: 900; color: var(--green); }
 .fo-q { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 84px; font-weight: 900; line-height: 1.12; margin: 30px 0; padding: 20px 60px; border-radius: 50px; background: var(--text); color: var(--ink); box-shadow: 0 14px 0 #a8650c, inset 0 0 0 12px var(--gold); }
 .fo-last { font-size: 40px; font-weight: 700; padding: 10px 34px; border-radius: 60px; background: var(--bg); border: 5px solid var(--tc); min-height: 74px; }
 .fo-last span { color: var(--muted); margin-left: 16px; }
@@ -219,6 +246,9 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 .rules-dots i + i { margin-left: 18px; }
 .results > * + * { margin-left: 24px; }
 .lineup > * + * { margin-left: 28px; }
+/* many teams: narrower tiles, smaller names */
+.lineup-tile:nth-last-child(n+5) .ln-player, .lineup-tile:nth-last-child(n+5) ~ .lineup-tile .ln-player { font-size: 36px; }
+.lineup-tile:nth-last-child(n+6) .ln-player, .lineup-tile:nth-last-child(n+6) ~ .lineup-tile .ln-player { font-size: 30px; }
 .board-row > * + *, .qhead .mod-chip { margin-left: 30px; }
 .cat-head > * + *, .qfoot > * + * { margin-left: 40px; }
 .cats > * + * { margin-left: 50px; }
