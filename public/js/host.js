@@ -13,6 +13,7 @@
   const LS_OFFCATS = 'swt_offcats'; // categories the host switched off (kept between games)
 
   let state = load(LS_STATE) || freshState();
+  G.upgradeSettings(state.settings);
   let history = load(LS_HISTORY) || [];
   let used = new Set(load(LS_USED) || []);
   let offCats = new Set(load(LS_OFFCATS) || []);
@@ -106,6 +107,7 @@
     if (!history.length) return;
     const prev = history.pop();
     save(LS_HISTORY, history);
+    G.upgradeSettings(prev.settings);
     keepLive(prev, state);
     prev.version = (state.version || 0) + 1;
     prev.at = now();
@@ -1287,7 +1289,9 @@
   function adopt(remote) {
     if (remote.gameId !== state.gameId) { history = []; save(LS_HISTORY, history); }
     state = remote;
+    const upgraded = G.upgradeSettings(state.settings);
     save(LS_STATE, state);
+    return upgraded;
   }
   const net = new Net({
     role: 'host',
@@ -1298,7 +1302,7 @@
       const remote = msg.state;
       const newer = remote && (remote.gameId === state.gameId ? remote.version > state.version : (remote.at || 0) > (state.at || 0));
       if (newer) {
-        adopt(remote);
+        if (adopt(remote)) net.send({ type: 'state', state });
       } else {
         // server is empty (restarted) or behind: send our copy
         net.send({ type: 'state', state });

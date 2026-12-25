@@ -109,14 +109,24 @@
     questionsPerRound: 5,
     answerSeconds: 45,
     faceoffSeconds: 90,
-    faceoffPoints: 20,
+    faceoffPoints: 10,
     baseValue: 10,
     heatStep: 5,
     heatMaxLevel: 3,
     jackpotStart: 20,
     jackpotGrowth: 5,
     tvMode: 'auto', // 'auto', 'full' or 'lite' (fewer effects, for smart TVs)
+    rev: 2, // goes up when a default changes, see upgradeSettings
   };
+
+  // Settings are saved on the host's phone, so a new default has to be applied to
+  // saved games too. Runs once per saved game: a value the host sets later stays.
+  function upgradeSettings(settings) {
+    if (settings.rev >= 2) return false;
+    if (settings.faceoffPoints === 20) settings.faceoffPoints = 10; // the default before rev 2
+    settings.rev = 2;
+    return true;
+  }
 
   // "How to play" slides shown on the TV before round 1. {secs} = answer time, {rounds} = rounds.
   const RULES = [
@@ -415,7 +425,7 @@
   }
 
   return {
-    WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, RULES, TEAM_COLORS, TEAM_NAMES,
+    WEDGES, WHEEL_BY_ROUND, DEFAULT_SETTINGS, upgradeSettings, RULES, TEAM_COLORS, TEAM_NAMES,
     shuffle, buildWheel, randomTeams, movePlayer, swapPlayers, levelsForRound, rankByLevel, heatBonus, roundUpTo5, lastPlaceIds,
     BASE_WHEEL, BASE_BY_ROUND, DRAFT_WEIGHTS, baseWheel, draftWeight, DRAFT_SLOTS, MYSTERY_OK, draftPool, dealOptions, draftWheel, resolveMystery,
     credit, scoreQuestion, faceoffJackpot, standings, places, scoreMap, computeAwards,
