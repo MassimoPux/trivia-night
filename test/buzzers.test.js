@@ -109,3 +109,14 @@ test('pretend buzzes work only in test mode, and only for teams without a phone'
   b.pretend('t1'); b.pretend('t3'); b.settle();
   assert.deepEqual(b.forScreens().list.map((x) => x.teamId), ['t3']);
 });
+
+test('test buzzes are limited to one every couple of seconds', () => {
+  const { b, at } = setup();
+  assert.equal(b.testPress('p1'), null); // not once the face-off is on
+  b.setState(game({}, { phase: 'faceoff_intro' }));
+  assert.equal(b.testPress('p1'), 't1');
+  assert.equal(b.testPress('p1'), null);
+  assert.equal(b.testPress('p2'), 't2');
+  at(7100);
+  assert.equal(b.testPress('p1'), 't1');
+});
