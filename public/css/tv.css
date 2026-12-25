@@ -329,3 +329,12 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 .break-head .big-glow { margin: 0; animation: bob 2.4s ease-in-out infinite; }
 .break-head .sub { margin: 0 0 20px; }
 .overlay-inner.break .board { flex: none; }
+
+/* Lighter show for smart TVs (tv.js decides). Everything stays still unless it has to
+   move, and things fade in instead of bouncing in. */
+.lite .bg { background: url(/img/rays.svg) center / cover; }
+.lite .bg::before { display: none; }
+.lite #stage *, .lite #stage *::before, .lite #stage *::after { animation: none !important; transition: none !important; }
+.lite #stage .pop, .lite #stage .flip, .lite #stage .slide, .lite #stage .rise { animation: fadein .35s ease-out both !important; }
+.lite .eq.on i:nth-child(odd) { height: 80%; }
+.lite .eq.on i:nth-child(even) { height: 50%; }

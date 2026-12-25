@@ -50,8 +50,63 @@
 
   const notes = (base, steps) => steps.map((s) => base * Math.pow(2, s / 12));
 
+  // ---- song clips ----
+  let clip = { url: null, ready: null };
+
+  // plays a decoded clip straight from memory
+  function memoryPlayer(buf) {
+    let src = null, t0 = 0, from = 0;
+    return {
+      play(pos, onEnd) {
+        const c = ensure();
+        const node = src = c.createBufferSource();
+        node.buffer = buf;
+        node.connect(c.destination);
+        node.onended = () => { if (src === node) { src = null; onEnd(); } };
+        from = pos;
+        t0 = c.currentTime + 0.05;
+        node.start(t0, pos);
+      },
+      stop() {
+        const node = src;
+        src = null;
+        if (node) { try { node.stop(); } catch (e) {} }
+        return from + Math.max(0, ctx.currentTime - t0);
+      },
+    };
+  }
+
+  // fallback for a browser that won't decode the file itself: an ordinary audio element
+  function elementPlayer(url) {
+    const audio = new Audio(url);
+    audio.preload = 'auto';
+    return {
+      play(pos, onEnd) {
+        audio.onended = onEnd;
+        if (pos > 0.05 || audio.currentTime > 0) { try { audio.currentTime = pos; } catch (e) {} }
+        const p = audio.play();
+        if (p && p.catch) p.catch(() => {});
+      },
+      stop() { audio.pause(); return audio.currentTime; },
+    };
+  }
+
   const Sound = {
     unlock() { ensure(); },
+    // Get a clip ready; resolves to a player { play(fromSeconds, onEnd), stop() -> seconds }.
+    loadClip(url) {
+      if (clip.url === url) return clip.ready;
+      const ready = fetch(url)
+        .then((r) => { if (!r.ok) throw new Error('clip ' + r.status); return r.arrayBuffer(); })
+        .then((data) => {
+          const file = new Blob([data], { type: 'audio/mpeg' }); // decoding uses up the data
+          return new Promise((ok, no) => { ensure().decodeAudioData(data, ok, no); })
+            .then(memoryPlayer, () => elementPlayer(URL.createObjectURL(file)));
+        })
+        .catch(() => elementPlayer(url));
+      clip = { url, ready };
+      return ready;
+    },
     tick() { tone(1800, 0, 0.03, { type: 'square', vol: 0.08 }); },
     whoosh() { noise(0, 0.5, 0.15); tone(200, 0, 0.5, { type: 'sawtooth', vol: 0.05, slideTo: 800 }); },
     reveal() {
