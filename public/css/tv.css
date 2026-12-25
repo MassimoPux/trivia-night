@@ -295,6 +295,7 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 .rules-kicker { font-weight: 900; letter-spacing: .25em; font-size: 30px; margin: 0 0 10px; }
 .rules-card { width: 1400px; text-align: center; background: var(--bg); border: 8px solid var(--gold); border-radius: 50px; padding: 30px 80px 50px; box-shadow: var(--retro); }
 .rules-card .title { margin: 0 0 20px; font-size: 110px; color: var(--gold); }
+.emoji { display: inline-block; width: 1em; height: 1em; vertical-align: middle; }
 .rules-icon { font-size: 150px; line-height: 1.1; }
 .rules-line { font-size: 50px; line-height: 1.3; margin: 16px 0; color: var(--text); }
 .rules-line b { color: var(--gold); }

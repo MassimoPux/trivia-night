@@ -14,6 +14,9 @@ A companion app for a live trivia night. The TV shows the game; the host runs ev
 ## Optional
 Set a `HOST_PIN` environment variable on Render to require a PIN to open the host remote.
 
+## Credits
+Emoji pictures in `public/img/emoji` are from [Twemoji](https://github.com/jdecked/twemoji), licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Run locally
 ```
 npm install

@@ -35,3 +35,12 @@ for (const f of ['js/game.js', 'js/sound.js', 'js/net.js', 'js/tv.js']) {
 test('tv.css works in smart TV browsers', () => {
   for (const [name, re] of Object.entries(NEW_CSS)) assert.doesNotMatch(read('css/tv.css'), re, name);
 });
+
+test('every emoji the TV shows has a picture', () => {
+  const icons = [...read('js/game.js').matchAll(/icon: '([^']+)'/g)].map((m) => m[1]);
+  assert.ok(icons.length >= 12);
+  for (const e of [...icons, '💣', '💥']) {
+    const file = path.join(__dirname, '../public/img/emoji', e.codePointAt(0).toString(16) + '.svg');
+    assert.ok(fs.existsSync(file), `${e} needs ${path.basename(file)}`);
+  }
+});
