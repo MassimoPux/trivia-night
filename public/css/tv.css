@@ -198,6 +198,7 @@ body.flash #stage::after { content: ""; position: absolute; top: 0; right: 0; bo
 .fo-num small { font-size: 44px; }
 .fo-buzz { width: 900px; height: 150px; display: flex; align-items: center; justify-content: center; border-radius: 75px; border: 6px dashed var(--muted); color: var(--muted); font-family: var(--display); font-size: 64px; }
 .fo-buzz span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fo-buzz.hit { border: 8px solid var(--text); background: var(--gold); color: var(--ink); font-size: 84px; }
 .fo-buzz.on { border: 8px solid var(--text); background: var(--tc); color: var(--ink); font-size: 72px; padding: 0 50px; }
 .fo-buzz.on .fo-clock { margin-left: 40px; min-width: 110px; height: 110px; line-height: 110px; border-radius: 55px; text-align: center; background: var(--ink); color: var(--gold); font-size: 76px; }
 .fo-buzz.on .fo-clock.urgent { color: #fff; background: var(--red); }

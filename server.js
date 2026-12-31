@@ -133,7 +133,7 @@ function broadcast(msg, except) {
 }
 
 // ---- face-off buzzers ----
-const buzzers = new Buzzers({ onChange: shareBuzzers });
+const buzzers = new Buzzers({ onChange: shareBuzzers, onFirst: (key) => broadcast({ type: 'first_buzz', key }) });
 
 function shareBuzzers() {
   broadcast(buzzers.forScreens());
@@ -200,6 +200,7 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'ping':
+        if (Number.isFinite(msg.rtt) && msg.rtt >= 0) ws.rtt = msg.rtt;
         send(ws, { type: 'pong', clientSent: msg.clientSent, serverNow: Date.now() });
         break;
       case 'state': {

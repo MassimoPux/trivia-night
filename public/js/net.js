@@ -42,7 +42,7 @@
         this.retry = 500;
         this.samples = [];
         ws.send(JSON.stringify({ type: 'hello', role: this.role, pin: this.pin, pid: this.pid }));
-        for (let i = 0; i < 5; i++) setTimeout(() => this.ping(), i * 250);
+        for (let i = 0; i < 6; i++) setTimeout(() => this.ping(), i * 250);
         this.status('connected');
       };
       ws.onmessage = (ev) => {
@@ -91,7 +91,11 @@
       return false;
     }
 
-    ping() { this.send({ type: 'ping', clientSent: Date.now() }); }
+    // rtt: the slowest of the last few round trips, so the server knows how late a press can be
+    ping() {
+      const recent = this.samples.slice(-5).map((s) => s[0]);
+      this.send({ type: 'ping', clientSent: Date.now(), rtt: recent.length ? Math.max.apply(null, recent) : undefined });
+    }
 
     // A connection can die without ever closing (Wi-Fi blip, laptop sleep).
     // We ping every 4s; if nothing has come back for 10s, start a fresh one.

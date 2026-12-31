@@ -10,7 +10,7 @@ A companion app for a live trivia night. The TV shows the game; the host runs ev
 - `server.js` serves the pages and relays game state over WebSockets.
 - The host phone runs the game logic (`public/js/host.js`) and keeps a saved copy, so if the server restarts the game carries on.
 - Rules (wheel wedges, scoring, heat, jackpot) live in `public/js/game.js`.
-- Buzzers (`lib/buzzers.js`): each phone times its own press on a clock synced with the server, and the server sorts them. Phones never receive questions or answers.
+- Buzzers (`lib/buzzers.js`): each phone times its own press on a clock synced with the server, and the server sorts them, waiting only as long as the slowest connected phone needs. Phones never receive questions or answers.
 - Questions live in `questions.csv` with columns `type,category,question,answer`. `type` is `main`, `faceoff` or `tiebreak`.
 
 ## Optional
