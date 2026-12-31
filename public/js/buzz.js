@@ -14,6 +14,12 @@
   let view = null;
   let press = null; // { key, at }: kept until the next question, so it can be sent again
   let connected = false;
+  // Hammering the button to catch the moment it opens doesn't pay: a tap while it is
+  // still closed freezes it, and every tap while frozen starts the freeze again.
+  const FREEZE_MS = 1500;
+  let frozen = null; // { key, until }
+  const isFrozen = (v) => !!frozen && frozen.key === v.key && net.now() < frozen.until;
+  let testedAt = 0;
   let taking = false; // asked for our old team back
 
   const nameBox = $('name');
@@ -42,6 +48,7 @@
     if (v.place === 1) return ['first', 'ANSWER!', "Say it out loud, it's your turn"];
     if (v.place) return ['line', `${v.place}${['', '', 'nd', 'rd'][v.place] || 'th'} in line`, 'Get your answer ready'];
     if (press && press.key === v.key) return ['line', 'Buzzed!', 'Checking who was first…'];
+    if (isFrozen(v)) return ['off frozen', 'Too early!', 'Stop tapping to unlock your buzzer'];
     if (net.now() < v.openAt) return ['off', 'Get ready…', ''];
     return ['live', 'BUZZ!', `Question ${v.num}`];
   }
@@ -69,7 +76,8 @@
   function drawButton() {
     if (!view || !view.you) return;
     const f = face();
-    if ($('buzzer').className.split(' ')[0] !== f[0]) $('buzzer').className = f[0];
+    const cls = f[0] + ($('buzzer').classList.contains('hit') ? ' hit' : '');
+    if ($('buzzer').className !== cls) $('buzzer').className = cls;
     if ($('big').textContent !== f[1]) $('big').textContent = f[1];
     if ($('small').textContent !== f[2]) $('small').textContent = f[2];
   }
@@ -79,12 +87,22 @@
     const at = net.now(); // before anything else: this is the time that counts
     e.preventDefault();
     keepAwake();
-    if (!view || !view.you || face()[0] !== 'live') return;
+    if (!view || !view.you) return;
+    const v = view;
+    const canBuzz = v.phase === 'faceoff' && v.key && !v.paused && !v.locked && !v.place && !(press && press.key === v.key);
+    if (canBuzz && (at < v.openAt || isFrozen(v))) {
+      frozen = { key: v.key, until: at + FREEZE_MS };
+      drawButton();
+      return;
+    }
+    if (face()[0] !== 'live') return;
     if (view.phase === 'faceoff') {
       press = { key: view.key, at };
       sendPress();
       drawButton();
     } else {
+      if (Date.now() - testedAt < 2000) return;
+      testedAt = Date.now();
       net.send({ type: 'test_buzz' });
       $('buzzer').classList.add('hit');
       setTimeout(() => $('buzzer').classList.remove('hit'), 200);

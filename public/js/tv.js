@@ -25,6 +25,7 @@
   let landedKey = null;
   let lastBeepSecond = null;
   let lastFoSecond = null;
+  let flashed = null; // question whose first buzz has been shown before its name
   let buzz = { key: null, list: [], players: {} }; // face-off buzzers, from the server
   let nextTickAt = 0;
   let tickAlt = false;
@@ -742,7 +743,18 @@
         buzz = msg;
         if (!state) return;
         apply(state);
-        if (!before && answering()) S.buzz();
+        if (!before && answering()) {
+          if (flashed !== buzz.key) S.buzz();
+          flashed = null;
+        }
+      } else if (msg.type === 'first_buzz') {
+        // react at once; who it was follows as soon as the order is certain
+        const box = state && !state.paused && msg.key === G.faceoffKey(state) && screenEl.querySelector('.fo-buzz');
+        if (!box) return;
+        flashed = msg.key;
+        S.buzz();
+        box.classList.add('hit');
+        box.innerHTML = '<span>BUZZ!</span>';
       } else if (msg.type === 'test_buzz') {
         // a player trying out their buzzer before the start
         const el = state && state.phase === 'faceoff_intro' && !state.paused && screenEl.querySelector(`[data-team="${msg.teamId}"]`);

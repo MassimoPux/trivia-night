@@ -10,11 +10,12 @@ const game = (fo = {}, over = {}) => ({
 });
 function setup(s = game()) {
   let t = 5000;
-  const b = new Buzzers({ onChange() {}, now: () => t, settleMs: 1e6 });
+  const waits = [], firsts = [];
+  const b = new Buzzers({ onChange() {}, onFirst: () => firsts.push(1), now: () => t, later: (f, ms) => { waits.push(ms); } });
   b.setState(s);
   const links = {};
   ['p1', 'p2', 'p3'].forEach((p, i) => { links[p] = {}; b.connect(p, links[p]); assert.equal(b.join(p, links[p], { teamId: 't' + (i + 1), name: 'N' + p }), null); });
-  return { b, links, key: G.faceoffKey(s), at: (v) => { t = v; } };
+  return { b, links, waits, firsts, key: G.faceoffKey(s), at: (v) => { t = v; } };
 }
 
 test('the earliest press wins even when it arrives last', () => {
@@ -108,4 +109,49 @@ test('pretend buzzes work only in test mode, and only for teams without a phone'
   b.setState(game({}, { test: { back: {} } }));
   b.pretend('t1'); b.pretend('t3'); b.settle();
   assert.deepEqual(b.forScreens().list.map((x) => x.teamId), ['t3']);
+});
+
+test('test buzzes are limited to one every couple of seconds', () => {
+  const { b, at } = setup();
+  assert.equal(b.testPress('p1'), null); // not once the face-off is on
+  b.setState(game({}, { phase: 'faceoff_intro' }));
+  assert.equal(b.testPress('p1'), 't1');
+  assert.equal(b.testPress('p1'), null);
+  assert.equal(b.testPress('p2'), 't2');
+  at(7100);
+  assert.equal(b.testPress('p1'), 't1');
+});
+
+test('the wait fits the slowest phone that could still have been first', () => {
+  const { b, links, waits, firsts, key } = setup();
+  b.press('p1', { key, at: 4900 });
+  assert.deepEqual(waits, [350]); // delays not known yet: the longest wait
+  assert.equal(firsts.length, 1);
+  b.settle();
+
+  const two = setup();
+  two.links.p2.rtt = 200; two.links.p3.rtt = 160;
+  two.b.press('p1', { key, at: 4950 });
+  assert.deepEqual(two.waits, [130]); // 4950 + 150 + 30 - 5000
+  two.b.press('p2', { key, at: 4940 });
+  assert.deepEqual(two.waits, [130, 90]); // only p3 is left to wait for
+  assert.equal(two.firsts.length, 1);
+  two.b.press('p3', { key, at: 4930 }); // everyone is in: no more waiting
+  assert.equal(two.b.waiting, null);
+  assert.deepEqual(two.b.forScreens().list.map((x) => x.teamId), ['t3', 't2', 't1']);
+
+  const slow = setup();
+  slow.links.p2.rtt = 9000; slow.links.p3.rtt = 10;
+  slow.b.press('p1', { key, at: 4990 });
+  assert.deepEqual(slow.waits, [350]);
+  assert.ok(links);
+});
+
+test('no waiting for phones that are asleep or out for this question', () => {
+  const { b, links, firsts, key } = setup(game({ locked: ['t3'] }));
+  b.setAwake('p2', links.p2, false);
+  b.press('p1', { key, at: 4990 });
+  assert.equal(b.waiting, null);
+  assert.equal(b.forScreens().list[0].teamId, 't1');
+  assert.equal(firsts.length, 0); // the name went out straight away
 });
